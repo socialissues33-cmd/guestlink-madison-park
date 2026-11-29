@@ -2034,7 +2034,8 @@ class GuestController extends Controller
 
         // Guest-Confirmed Agentic Execution: if guest asked to talk to Front Desk / notify staff / create a ticket,
         // return a clear confirmation payload so the guest explicitly approves before creating the DB ticket & alerting staff.
-        if ($room instanceof Room) {
+        // Never trigger ticket confirmation if the message was flagged as off-topic / troll / jailbreak.
+        if ($room instanceof Room && empty($response['is_off_topic'])) {
             $ticketIntent = $this->detectConciergeDirectTicketIntent($question, $response);
             if ($ticketIntent !== null) {
                 $dept = $ticketIntent['department'];
