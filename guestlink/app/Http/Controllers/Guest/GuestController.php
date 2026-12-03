@@ -83,7 +83,8 @@ class GuestController extends Controller
             $totalRooms = 0;
 
             try {
-                $room = Room::where('qr_token', $token)->first();
+                $room = Room::where('qr_token', $token)->first()
+                    ?? Room::resolveByPermanentAlias($token);
                 if (!$room) {
                     $totalRooms = Room::count();
                 }

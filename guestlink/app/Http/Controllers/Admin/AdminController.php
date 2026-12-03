@@ -545,6 +545,19 @@ class AdminController extends Controller
         return back()->with('success', "Room {$room->room_number} {$statusText}.");
     }
 
+    /**
+     * Start a clean new guest stay for a room WITHOUT changing its printed QR token.
+     */
+    public function resetStay(Room $room)
+    {
+        $room->update([
+            'is_active'     => true,
+            'checked_in_at' => now(),
+        ]);
+
+        return back()->with('success', "New guest stay started for Room {$room->room_number}. Previous test orders/tickets are hidden while the printed QR code stays unchanged.");
+    }
+
     public function destroyRoom(Room $room)
     {
         $activeReqs = $room->serviceRequests()->whereNotIn('status', ['resolved', 'closed'])->count();
@@ -566,6 +579,18 @@ class AdminController extends Controller
 
     public function regenerateQr(Room $room)
     {
+        $isLockedPermanent = in_array($room->room_number, Room::PERMANENT_QR_ALIASES, true);
+        if ($isLockedPermanent) {
+            // Keep permanent plaque QR token working; reset stay session cleanly instead of breaking printed QR
+            $permanentToken = array_search($room->room_number, Room::PERMANENT_QR_ALIASES, true);
+            $room->update([
+                'qr_token'      => (is_string($permanentToken) && strlen($permanentToken) >= 16) ? $permanentToken : $room->qr_token,
+                'is_active'     => true,
+                'checked_in_at' => now(),
+            ]);
+            return back()->with('success', "New guest stay started for Room {$room->room_number}. Its permanent printed QR code remains active and unchanged.");
+        }
+
         $room->update([
             'qr_token'      => \Illuminate\Support\Str::random(32),
             'checked_in_at' => now(),

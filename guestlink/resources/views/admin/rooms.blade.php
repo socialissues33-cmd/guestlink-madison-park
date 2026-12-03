@@ -84,7 +84,14 @@
                     <td style="font-size:0.82rem; font-weight:600;">{{ $room->room_type }}</td>
                     <td style="font-size:0.82rem; color:#8899AA;">Floor {{ $room->floor }}</td>
                     <td style="font-size:0.78rem; color:#8899AA; max-width:150px;">{{ $room->description ?: '—' }}</td>
-                    <td><code style="font-size:0.7rem; color:#8899AA;">{{ substr($room->qr_token, 0, 10) }}...</code></td>
+                    <td>
+                        <code style="font-size:0.7rem; color:#8899AA;">{{ substr($room->qr_token, 0, 10) }}...</code>
+                        @if(in_array($room->room_number, \App\Models\Room::PERMANENT_QR_ALIASES, true))
+                        <span class="badge ms-1" style="background:rgba(201,162,74,0.16); color:#F4DC8B; border:1px solid rgba(201,162,74,0.38); font-size:0.64rem;">
+                            <i class="bi bi-lock-fill me-1"></i>Permanent
+                        </span>
+                        @endif
+                    </td>
                     <td>
                         @if($room->is_active)
                         <span class="badge bg-success">Active</span>
@@ -119,10 +126,19 @@
                                 </button>
                             </form>
 
+                            {{-- Start New Guest Stay (Keeps Printed QR Code Unchanged) --}}
+                            <form method="POST" action="{{ route('admin.rooms.reset-stay', $room) }}" class="d-inline">
+                                @csrf
+                                <button type="submit" class="btn-ghost px-2 py-1" style="font-size:0.72rem; color:#86EFAC; border-color:rgba(134,239,172,0.32);" title="New Guest Check-In / Reset Room Tickets (Keeps Same Printed QR)" onclick="return confirm('Start a clean stay session for Room {{ $room->room_number }}? Old guest tickets will be hidden while keeping the same printed QR code.')">
+                                    <i class="bi bi-person-check"></i> Reset Stay
+                                </button>
+                            </form>
+
                             {{-- Regenerate QR --}}
                             <form method="POST" action="{{ route('admin.rooms.qr', $room) }}" class="d-inline">
                                 @csrf
-                                <button type="submit" class="btn-ghost px-2 py-1" style="font-size:0.72rem;" title="Regenerate QR Code" onclick="return confirm('Regenerate QR? Old printed QR codes will stop routing.')">
+                                @php $isPermRoom = in_array($room->room_number, \App\Models\Room::PERMANENT_QR_ALIASES, true); @endphp
+                                <button type="submit" class="btn-ghost px-2 py-1" style="font-size:0.72rem;" title="{{ $isPermRoom ? 'Permanent QR Protected (Resets Stay Only)' : 'Regenerate QR Code' }}" onclick="return confirm('{{ $isPermRoom ? 'Room ' . $room->room_number . ' uses a Permanent Printed QR. This will reset the stay cleanly without breaking printed plaques. Continue?' : 'Regenerate QR? Old printed QR codes will stop routing.' }}')">
                                     <i class="bi bi-arrow-repeat"></i>
                                 </button>
                             </form>

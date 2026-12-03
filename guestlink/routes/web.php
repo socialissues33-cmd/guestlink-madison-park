@@ -92,6 +92,7 @@ Route::middleware(['auth', \App\Http\Middleware\EnsureUserIsActive::class])->gro
             Route::post('/rooms/qr-mode',           [AdminController::class, 'switchQrMode'])   ->name('rooms.qr.mode');
             Route::get('/rooms/qr/defense-sheet',   [AdminController::class, 'defenseQrSheet']) ->name('rooms.qr.sheet');
             Route::post('/rooms/{room}/toggle',     [AdminController::class, 'toggleRoom'])     ->name('rooms.toggle');
+            Route::post('/rooms/{room}/reset-stay', [AdminController::class, 'resetStay'])      ->name('rooms.reset-stay');
             Route::post('/rooms/{room}/qr',         [AdminController::class, 'regenerateQr'])  ->name('rooms.qr');
             Route::get('/rooms/{room}/qr/download', [AdminController::class, 'downloadQr'])    ->name('rooms.qr.download');
             Route::get('/rooms/{room}/folio',       [AdminController::class, 'roomFolio'])     ->name('rooms.folio');

@@ -170,37 +170,51 @@
         </div>
 
         <div class="room-label">Room {{ $room->room_number }}</div>
-        <div class="room-type">{{ $room->room_type }} — Floor {{ $room->floor }}</div>
+        <div class="room-type">
+            {{ $room->room_type }} — Floor {{ $room->floor }}
+            @if(in_array($room->room_number, \App\Models\Room::PERMANENT_QR_ALIASES, true))
+                &middot; <span style="color:#E8D08D; font-weight:600;"><i class="bi bi-shield-lock"></i> Permanent Print QR</span>
+            @endif
+        </div>
 
-        {{-- Tabs: Public vs Wi-Fi vs Free Internet --}}
+        {{-- Tabs: Permanent Cloud vs Local Wi-Fi vs Free Internet --}}
         @php
-            $defaultPub = ($preferredMode ?? 'local') === 'public' && $hasTunnel;
+            $isPermanent = in_array($room->room_number, \App\Models\Room::PERMANENT_QR_ALIASES, true);
+            $defaultPub = $isPermanent || (($preferredMode ?? 'local') === 'public' && $hasTunnel);
+            $effectivePublicUrl = ($hasTunnel ?? false) ? $publicUrl : ($cloudUrl ?? $publicUrl);
+            $effectivePublicQr  = ($hasTunnel ?? false) ? $publicQr  : ($cloudQr ?? $publicQr);
         @endphp
         <div class="tabs-nav no-print">
+            <button type="button" class="tab-btn {{ $defaultPub ? 'active' : '' }}" id="tabPublicBtn" onclick="switchQrMode('public')">
+                <i class="bi bi-globe"></i> Permanent Cloud QR
+            </button>
             <button type="button" class="tab-btn {{ $defaultPub ? '' : 'active' }}" id="tabLocalBtn" onclick="switchQrMode('local')">
                 <i class="bi bi-wifi"></i> Local Wi-Fi ({{ $lanHost }})
-            </button>
-            <button type="button" class="tab-btn {{ $defaultPub ? 'active' : '' }}" id="tabPublicBtn" onclick="switchQrMode('public')">
-                <i class="bi bi-globe"></i> Worldwide Cloudflare
             </button>
             <button type="button" class="tab-btn" id="tabWifiBtn" onclick="switchQrMode('wifi')">
                 <i class="bi bi-router"></i> Free Wi-Fi QR
             </button>
         </div>
 
-        {{-- Public QR Pane --}}
+        {{-- Permanent Cloud QR Pane (Safe to Print & Laminate) --}}
         <div id="panePublic" style="{{ $defaultPub ? '' : 'display:none;' }}">
-            <div class="qr-wrapper">
-                {!! $publicQr !!}
+            <div class="qr-wrapper" id="qrWrapperPublic">
+                {!! $effectivePublicQr !!}
             </div>
             <div style="font-size:0.84rem; color:#CBD5E1; margin-top:0.25rem; font-weight:500;">
                 Scan with your phone camera to access Room {{ $room->room_number }} Concierge &amp; Dining
+            </div>
+            <div class="url-text no-print">
+                <span style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">{{ $effectivePublicUrl }}</span>
+                <button type="button" onclick="copyToClipboard('{{ $effectivePublicUrl }}')" style="background:rgba(201,168,76,0.2); color:#E8D08D; border:1px solid rgba(201,168,76,0.4); border-radius:5px; padding:2px 8px; font-size:0.68rem; font-weight:600; cursor:pointer; flex-shrink:0;">
+                    Copy
+                </button>
             </div>
         </div>
 
         {{-- Local Wi-Fi QR Pane --}}
         <div id="paneLocal" style="{{ $defaultPub ? 'display:none;' : '' }}">
-            <div class="qr-wrapper">
+            <div class="qr-wrapper" id="qrWrapperLocal">
                 {!! $localQr !!}
             </div>
             <div style="font-size:0.84rem; color:#CBD5E1; margin-top:0.25rem; font-weight:500;">
@@ -210,7 +224,7 @@
 
         {{-- Free Hotel Wi-Fi Auto-Connect QR Pane (Tab 3 on screen, scan-only) --}}
         <div id="paneWifi" style="display:none;" data-wifi-payload="{{ $wifiPayload }}">
-            <div class="qr-wrapper">
+            <div class="qr-wrapper" id="qrWrapperWifi">
                 {!! $wifiQr !!}
             </div>
             <div style="font-size:0.84rem; color:#CBD5E1; margin-top:0.25rem; font-weight:500;">
@@ -222,8 +236,11 @@
             <button class="btn-gold" onclick="window.print()">
                 <i class="bi bi-printer"></i> Print QR
             </button>
-            <a id="btnTestPortal" href="{{ $hasTunnel ? $publicUrl : $localUrl }}" target="_blank" class="btn-ghost">
-                <i class="bi bi-box-arrow-up-right"></i> Open Portal
+            <button type="button" class="btn-ghost" onclick="downloadActiveQrPng()">
+                <i class="bi bi-download"></i> Save PNG
+            </button>
+            <a id="btnTestPortal" href="{{ $defaultPub ? $effectivePublicUrl : $localUrl }}" target="_blank" class="btn-ghost">
+                <i class="bi bi-box-arrow-up-right"></i> Open
             </a>
         </div>
 
@@ -233,7 +250,10 @@
     </div>
 
     <script>
+        let currentQrTab = '{{ $defaultPub ? 'public' : 'local' }}';
+
         function switchQrMode(mode) {
+            currentQrTab = mode;
             const pPub = document.getElementById('panePublic');
             const pLoc = document.getElementById('paneLocal');
             const pWifi = document.getElementById('paneWifi');
@@ -251,13 +271,43 @@
             if (bWifi) bWifi.classList.toggle('active', mode === 'wifi');
 
             if (btnTest && mode !== 'wifi') {
-                btnTest.href = mode === 'public' ? "{{ $publicUrl }}" : "{{ $localUrl }}";
+                btnTest.href = mode === 'public' ? "{{ $effectivePublicUrl }}" : "{{ $localUrl }}";
             }
+        }
+
+        function downloadActiveQrPng() {
+            const paneId = currentQrTab === 'local' ? 'paneLocal' : (currentQrTab === 'wifi' ? 'paneWifi' : 'panePublic');
+            const svgEl = document.querySelector('#' + paneId + ' svg');
+            if (!svgEl) return;
+
+            const serializer = new XMLSerializer();
+            const svgStr = serializer.serializeToString(svgEl);
+            const blob = new Blob([svgStr], { type: 'image/svg+xml;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
+            const img = new Image();
+            img.onload = function() {
+                const canvas = document.createElement('canvas');
+                const size = 1000;
+                const pad = 60;
+                canvas.width = size;
+                canvas.height = size;
+                const ctx = canvas.getContext('2d');
+                ctx.fillStyle = '#FFFFFF';
+                ctx.fillRect(0, 0, size, size);
+                ctx.drawImage(img, pad, pad, size - pad * 2, size - pad * 2);
+                URL.revokeObjectURL(url);
+
+                const link = document.createElement('a');
+                link.download = 'MadisonPark-Room-{{ $room->room_number }}-QR.png';
+                link.href = canvas.toDataURL('image/png');
+                link.click();
+            };
+            img.src = url;
         }
 
         function copyToClipboard(text) {
             navigator.clipboard.writeText(text).then(() => {
-                alert('Copied link to clipboard!\n' + text);
+                alert('Copied permanent link to clipboard!\n' + text);
             }).catch(() => {
                 prompt('Copy link:', text);
             });

@@ -172,6 +172,10 @@ class QrUrlService
 
         $localUrl = "http://{$lanHost}{$portSuffix}/guest/{$room->qr_token}";
         $publicUrl = $tunnelHost ? "{$tunnelHost}/guest/{$room->qr_token}" : $localUrl;
+        $cloudBase = $isCloudDomain
+            ? $currentHost
+            : rtrim((string) env('APP_CLOUD_URL', 'https://guestlink-madison-park.onrender.com'), '/');
+        $cloudUrl = "{$cloudBase}/guest/{$room->qr_token}";
 
         $publicQr = Cache::remember('qr_svg_pub_' . md5($publicUrl), 3600, function () use ($publicUrl) {
             return (string) QrCode::format('svg')
@@ -185,6 +189,13 @@ class QrUrlService
                     ->size(320)->margin(2)->errorCorrection('H')->generate($localUrl);
             });
 
+        $cloudQr = ($cloudUrl === $publicUrl)
+            ? $publicQr
+            : Cache::remember('qr_svg_cld_' . md5($cloudUrl), 3600, function () use ($cloudUrl) {
+                return (string) QrCode::format('svg')
+                    ->size(320)->margin(2)->errorCorrection('H')->generate($cloudUrl);
+            });
+
         $preferredMode = ($isCloudDomain || (($wifiData['qrMode'] ?? 'local') === 'public' && $hasTunnel))
             ? 'public'
             : 'local';
@@ -193,11 +204,14 @@ class QrUrlService
             'room'          => $room,
             'publicUrl'     => $publicUrl,
             'localUrl'      => $localUrl,
+            'cloudUrl'      => $cloudUrl,
             'publicQr'      => $publicQr,
             'localQr'       => $localQr,
+            'cloudQr'       => $cloudQr,
             'lanHost'       => $lanHost,
             'portSuffix'    => $portSuffix,
             'hasTunnel'     => $hasTunnel,
+            'isCloudDomain' => $isCloudDomain,
             'preferredMode' => $preferredMode,
         ], $wifiData);
     }

@@ -12,6 +12,15 @@ class Room extends Model
         'room_number', 'room_type', 'floor', 'description', 'is_active', 'qr_token', 'checked_in_at',
     ];
 
+    /**
+     * Permanent printed QR tokens that always resolve to their physical room
+     * even across stay resets, re-seeding, or accidental token rotation.
+     */
+    public const PERMANENT_QR_ALIASES = [
+        'bdscZ3KcbpHf9twRPe5z3HlFbyUgvLI3' => '205',
+        'room-205'                         => '205',
+    ];
+
     protected $casts = [
         'is_active'     => 'boolean',
         'checked_in_at' => 'datetime',
@@ -40,5 +49,14 @@ class Room extends Model
     public function getQrUrlAttribute(): string
     {
         return route('guest.landing', $this->qr_token);
+    }
+
+    public static function resolveByPermanentAlias(string $token): ?self
+    {
+        $roomNumber = self::PERMANENT_QR_ALIASES[$token] ?? null;
+        if (!$roomNumber) {
+            return null;
+        }
+        return static::where('room_number', $roomNumber)->first();
     }
 }

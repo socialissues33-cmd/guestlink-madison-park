@@ -120,6 +120,44 @@ class DatabaseSeeder extends Seeder
         }
 
         // ── 4. Create Rooms ──────────────────────────────────────────────────
+        // Permanent QR tokens preserved across fresh seeds so printed room plaques stay valid.
+        $permanentTokens = [
+            '201' => 'gTIhFLQzTiSl0KfCsgv2GMld7dGprBe9',
+            '202' => 'x1m0GlPcJDrZEvcWBFguBXBmR1id9LCv',
+            '203' => 'dQG4W8BalXyDkEOnKW0e1ROB5vof53XE',
+            '204' => 'dnOFVmGjAOv3REMuNjVzZZHpoQGY1W8p',
+            '205' => 'bdscZ3KcbpHf9twRPe5z3HlFbyUgvLI3',
+            '206' => 'MKNA2khQdM5T5yrxBOZPoN9RfHEgR0wX',
+            '207' => '9qGdzpXxSnDz5Kz31YSCEZdRmRyANEMl',
+            '208' => 'QU3p6095rG422jH0ejJC6oicG1KqNVg2',
+            '209' => 'raiE1sbv7aHN4UEnTcbFXYwFOfPAUE2d',
+            '210' => 'jFg6R8CQAh2jy5Uq6fWyL7Pw3J6DkLE2',
+            '301' => 'mQEWU9oP0jiWWvmkj3nr0NjmcA9xmkMd',
+            '302' => 'W5cTqRxfNHnL0SPPjLWCt3V1ECiLX42T',
+            '303' => 'MWAHdhMSYMydzoAMbk1lla3Qyggo9lAX',
+            '304' => 'YdFeFIqhieehSm30pH1WA4xq2DZ3i1Ug',
+            '305' => 'HJAaGFSo4K51Tsnv1kxAuHZKTqWjlgLD',
+            '306' => 'hlyLidcXkcrjju9CvQZBfTNqs9QI9JNV',
+            '307' => 'X1z7DB3OMmyqc8H5tEUFXabOMKIWwcSN',
+            '308' => 'K4eP00t4nDlenUNvzRQivRxnXGMM4p0F',
+            '309' => 'uTgEyVYX0SCEVpLi68B5siHxFlgxZIJS',
+            '310' => 'Y3M07sCvL6hmqvfe8kX37jgX0TvrLvMN',
+            '501' => 'dCjMCmowC4OznyJmMtgBdzsHHbatVtaB',
+            '502' => 'dLqZAx6SbWnfs8zJzG9fu4or1ej8OQu1',
+            '503' => 'yVlNMjOpMyE1O0qxpPq9S7Bk2nolMEjs',
+            '504' => 'kClmA83U8QonlgXyLbMIlZyStWFny5tM',
+            '505' => 'MIGWMhrYC58fMOUzYXInqTaXQfNKDaBH',
+            '506' => 'RqO6ECq7DTCSUI1hdHtvYBDVTivRW30B',
+            '507' => 'Z5mRVYL5A0srily3674ARl09ewXnR3SC',
+            '508' => 'KwmbaFD1ZxFODUw9ftu4PQwkbrIVqVyA',
+            '509' => 'jOrLY5lRiFw3YMoeJ7Tzqq8QExH8M1iw',
+            '510' => '7WhzD8huF4C8vfHpqc1Q6GdDqSifLxnH',
+            'FH-01'  => 'QJDgnyWrOKXXMnVBcE8oNmnkcQWhB8uM',
+            'DJP-01' => 'LM2bdYd6FNVTxsFwR7Pz4nmguRKqOXRI',
+            'GYM-01' => 'SMFnULzAzhY8LcBx0BHy0IGSuRybuqwf',
+            'CC-01'  => 'G7src0VvDtqeiZdnkqCenoULVFrB63q8',
+        ];
+
         // Madison Park Hotel is a 4-story building:
         // Floor 1: Ground Lobby / Function Hall / Restaurant
         // Floor 2: Rooms 201–210
@@ -140,6 +178,7 @@ class DatabaseSeeder extends Seeder
                     'floor'       => $floor,
                     'description' => "Room {$roomNumber} on Floor {$floor}",
                     'is_active'   => true,
+                    'qr_token'    => $permanentTokens[$roomNumber] ?? null,
                 ]);
                 $rooms[] = $room;
             }
@@ -152,6 +191,7 @@ class DatabaseSeeder extends Seeder
             ['room_number' => 'GYM-01', 'room_type' => 'Gym/Fitness',   'floor' => 1, 'description' => 'Gym Fitness Room'],
         ];
         foreach ($specialRooms as $sr) {
+            $sr['qr_token'] = $permanentTokens[$sr['room_number']] ?? null;
             $room = Room::firstOrCreate(['room_number' => $sr['room_number']], $sr);
             $rooms[] = $room;
         }
