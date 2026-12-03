@@ -3732,14 +3732,27 @@ html[data-theme="light"] body .cart-drawer-stepper button:first-child {
 }
 html[data-theme="light"] body .mp-confirm-dialog {
     background: #FFFFFF !important;
-    border-color: #CBD5E1 !important;
-    box-shadow: 0 24px 60px rgba(15, 23, 42, 0.22) !important;
+    border-color: #D4CFC2 !important;
+    box-shadow: 0 28px 70px rgba(15, 23, 42, 0.22) !important;
 }
 html[data-theme="light"] body .mp-confirm-dialog h3 {
     color: #0F172A !important;
 }
 html[data-theme="light"] body .mp-confirm-dialog p {
     color: #475569 !important;
+}
+html[data-theme="light"] body .mp-confirm-dialog .mp-confirm-ref {
+    background: #FBF7EC !important;
+    border-color: #D4B464 !important;
+    color: #7A5408 !important;
+}
+html[data-theme="light"] body .mp-confirm-dialog .mp-confirm-close {
+    background: #F8FAFC !important;
+    border-color: #CBD5E1 !important;
+    color: #475569 !important;
+}
+html body #guestCancelConfirmBtn:hover {
+    background: #DC2626 !important;
 }
 @media (min-width: 768px) {
     html body:has(.mp-shell) {

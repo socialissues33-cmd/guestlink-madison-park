@@ -361,7 +361,7 @@
                     <form id="cancelRequestForm" method="POST" action="{{ route('guest.requests.cancel', ['token' => $token, 'ref' => $request_->reference_number]) }}" class="shrink-0">
                         @csrf
                         <button type="button"
-                                onclick="openGuestCancelModal('cancelRequestForm', 'Cancel This Request?', 'Request {{ $request_->reference_number }} will be cancelled and closed. Our team will no longer be dispatched.', 'Yes, Cancel Request')"
+                                onclick="openGuestCancelModal('cancelRequestForm', 'Cancel This Request?', '{{ $request_->reference_number }}', 'This will close your request and stop staff dispatch. You can submit a new one anytime.', 'Cancel Request', 'Keep My Request')"
                                 class="h-[40px] px-3.5 rounded-xl border border-red-400/30 bg-red-500/10 text-red-300 text-xs font-semibold hover:bg-red-500/20 transition cursor-pointer inline-flex items-center gap-1">
                             <i class="bi bi-x-circle"></i>
                             <span>Cancel</span>
@@ -548,7 +548,7 @@
                     <form id="cancelOrderForm" method="POST" action="{{ route('guest.food.cancel', ['token' => $token, 'ref' => $order->reference_number]) }}" class="shrink-0">
                         @csrf
                         <button type="button"
-                                onclick="openGuestCancelModal('cancelOrderForm', 'Cancel Pending Order?', 'Order {{ $order->reference_number }} will be cancelled and removed from Times Square Kitchen. This cannot be undone.', 'Yes, Cancel Order')"
+                                onclick="openGuestCancelModal('cancelOrderForm', 'Cancel Pending Order?', '{{ $order->reference_number }}', 'This will remove your order from Times Square Kitchen. This action cannot be undone.', 'Cancel Order', 'Keep My Order')"
                                 class="h-[40px] px-3.5 rounded-xl border border-red-400/30 bg-red-500/10 text-red-300 text-xs font-semibold hover:bg-red-500/20 transition cursor-pointer inline-flex items-center gap-1">
                             <i class="bi bi-x-circle"></i>
                             <span>Cancel</span>
@@ -822,29 +822,41 @@
     {{-- 2. Fixed Bottom Navigation Bar --}}
     @include('guest.partials.bottom-nav', ['active' => 'track'])
 
-    {{-- Custom Madison Park Confirmation Modal (replaces ugly native browser confirm popup) --}}
+    {{-- Refined Madison Park Confirmation Modal --}}
     <div id="guestCancelModal" role="dialog" aria-modal="true" aria-labelledby="guestCancelTitle"
-         class="hidden fixed inset-0 z-[9998] flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm"
+         class="hidden fixed inset-0 z-[9998] flex items-center justify-center p-5 bg-black/75 backdrop-blur-md transition-opacity duration-200"
          onclick="if(event.target === this) closeGuestCancelModal()">
-        <div class="mp-confirm-dialog w-full max-w-[350px] rounded-2xl bg-[#0D1320] border border-[color:var(--mp-line-strong)] shadow-[0_24px_60px_rgba(0,0,0,0.85)] p-5 space-y-4">
-            <div class="flex items-start gap-3">
-                <span class="w-10 h-10 rounded-xl bg-rose-500/12 border border-rose-500/30 text-rose-400 flex items-center justify-center text-base shrink-0">
-                    <i class="bi bi-exclamation-triangle-fill"></i>
-                </span>
-                <div class="min-w-0">
-                    <h3 id="guestCancelTitle" class="font-serif text-base font-semibold text-[#F6F1E7] leading-snug">Cancel Item?</h3>
-                    <p id="guestCancelBody" class="text-xs text-[#98A0AE] leading-relaxed mt-1"></p>
-                </div>
+        <div id="guestCancelDialog"
+             class="mp-confirm-dialog relative w-full max-w-[336px] rounded-[24px] bg-[#0B111D] border border-[color:var(--mp-line-strong)] shadow-[0_28px_70px_rgba(0,0,0,0.88)] p-6 text-center transition-transform duration-200 scale-95">
+            <button type="button" onclick="closeGuestCancelModal()" aria-label="Close"
+                    class="mp-confirm-close absolute top-3.5 right-3.5 w-8 h-8 rounded-full bg-white/[0.04] border border-[color:var(--mp-hairline-md)] text-[#8C94A4] hover:text-white flex items-center justify-center text-xs cursor-pointer transition-colors">
+                <i class="bi bi-x-lg"></i>
+            </button>
+
+            <div class="w-12 h-12 mx-auto rounded-2xl bg-[rgba(220,38,38,0.1)] border border-[rgba(248,113,113,0.28)] text-red-400 flex items-center justify-center text-xl mb-3.5">
+                <i class="bi bi-exclamation-triangle"></i>
             </div>
-            <div class="grid grid-cols-2 gap-2.5 pt-1">
-                <button type="button" onclick="closeGuestCancelModal()"
-                        class="mp-btn-ghost !min-h-[42px] !py-2 !px-3 !text-xs">
-                    Keep It
-                </button>
+
+            <h3 id="guestCancelTitle" class="font-serif text-[1.15rem] font-semibold text-[#F6F1E7] leading-snug">
+                Cancel Pending Order?
+            </h3>
+
+            <div class="mt-2 mb-2.5 flex justify-center">
+                <span id="guestCancelRef" class="mp-confirm-ref inline-flex items-center px-2.5 py-0.5 rounded-full font-mono text-[11px] tracking-wider bg-[rgba(201,162,74,0.1)] border border-[color:var(--mp-line)] text-[color:var(--mp-gold-bright)]"></span>
+            </div>
+
+            <p id="guestCancelBody" class="text-[12.5px] text-[#98A0AE] leading-relaxed max-w-[270px] mx-auto"></p>
+
+            <div class="mt-5 space-y-2">
                 <button type="button" id="guestCancelConfirmBtn" onclick="confirmGuestCancelAction()"
-                        class="min-h-[42px] py-2 px-3 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-semibold transition-colors cursor-pointer inline-flex items-center justify-center gap-1.5">
-                    <i class="bi bi-x-circle"></i>
-                    <span id="guestCancelConfirmLabel">Yes, Cancel</span>
+                        class="w-full min-h-[44px] py-2.5 px-4 rounded-xl text-[13px] font-semibold text-white transition-all cursor-pointer inline-flex items-center justify-center gap-2 active:scale-[0.985]"
+                        style="background:#B91C1C; border:1px solid rgba(248,113,113,0.35); box-shadow:inset 0 1px 0 rgba(255,255,255,0.14);">
+                    <i class="bi bi-x-circle text-sm"></i>
+                    <span id="guestCancelConfirmLabel">Cancel Order</span>
+                </button>
+                <button type="button" onclick="closeGuestCancelModal()"
+                        class="mp-btn-ghost w-full !min-h-[42px] !py-2 !px-4 !text-[13px]">
+                    <span id="guestCancelKeepLabel">Keep My Order</span>
                 </button>
             </div>
         </div>
@@ -854,19 +866,32 @@
 
 <script>
 let __pendingGuestCancelFormId = null;
-function openGuestCancelModal(formId, title, body, confirmLabel) {
+function openGuestCancelModal(formId, title, refCode, body, confirmLabel, keepLabel) {
     __pendingGuestCancelFormId = formId;
     const modal = document.getElementById('guestCancelModal');
+    const dialog = document.getElementById('guestCancelDialog');
     document.getElementById('guestCancelTitle').textContent = title;
+    const refEl = document.getElementById('guestCancelRef');
+    if (refEl) {
+        refEl.textContent = refCode || '';
+        refEl.parentElement.style.display = refCode ? 'flex' : 'none';
+    }
     document.getElementById('guestCancelBody').textContent = body;
-    document.getElementById('guestCancelConfirmLabel').textContent = confirmLabel || 'Yes, Cancel';
+    document.getElementById('guestCancelConfirmLabel').textContent = confirmLabel || 'Cancel';
+    const keepEl = document.getElementById('guestCancelKeepLabel');
+    if (keepEl) keepEl.textContent = keepLabel || 'Keep It';
     const btn = document.getElementById('guestCancelConfirmBtn');
     if (btn) btn.disabled = false;
     modal.classList.remove('hidden');
+    requestAnimationFrame(() => {
+        if (dialog) dialog.classList.remove('scale-95');
+    });
 }
 function closeGuestCancelModal() {
     __pendingGuestCancelFormId = null;
     const modal = document.getElementById('guestCancelModal');
+    const dialog = document.getElementById('guestCancelDialog');
+    if (dialog) dialog.classList.add('scale-95');
     if (modal) modal.classList.add('hidden');
 }
 function confirmGuestCancelAction() {
