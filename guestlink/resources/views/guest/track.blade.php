@@ -358,10 +358,11 @@
                         <span>Message Front Desk</span>
                     </button>
                     @if(in_array($request_->status, ['pending', 'assigned'], true))
-                    <form method="POST" action="{{ route('guest.requests.cancel', ['token' => $token, 'ref' => $request_->reference_number]) }}"
-                          onsubmit="return confirm('Cancel request {{ $request_->reference_number }}? This will close the ticket.');" class="shrink-0">
+                    <form id="cancelRequestForm" method="POST" action="{{ route('guest.requests.cancel', ['token' => $token, 'ref' => $request_->reference_number]) }}" class="shrink-0">
                         @csrf
-                        <button type="submit" class="h-[40px] px-3.5 rounded-xl border border-red-400/30 bg-red-500/10 text-red-300 text-xs font-semibold hover:bg-red-500/20 transition cursor-pointer inline-flex items-center gap-1">
+                        <button type="button"
+                                onclick="openGuestCancelModal('cancelRequestForm', 'Cancel This Request?', 'Request {{ $request_->reference_number }} will be cancelled and closed. Our team will no longer be dispatched.', 'Yes, Cancel Request')"
+                                class="h-[40px] px-3.5 rounded-xl border border-red-400/30 bg-red-500/10 text-red-300 text-xs font-semibold hover:bg-red-500/20 transition cursor-pointer inline-flex items-center gap-1">
                             <i class="bi bi-x-circle"></i>
                             <span>Cancel</span>
                         </button>
@@ -544,10 +545,11 @@
                         <span>Ask About Order</span>
                     </button>
                     @if($order->status === 'pending')
-                    <form method="POST" action="{{ route('guest.food.cancel', ['token' => $token, 'ref' => $order->reference_number]) }}"
-                          onsubmit="return confirm('Cancel order {{ $order->reference_number }}? This cannot be undone.');" class="shrink-0">
+                    <form id="cancelOrderForm" method="POST" action="{{ route('guest.food.cancel', ['token' => $token, 'ref' => $order->reference_number]) }}" class="shrink-0">
                         @csrf
-                        <button type="submit" class="h-[40px] px-3.5 rounded-xl border border-red-400/30 bg-red-500/10 text-red-300 text-xs font-semibold hover:bg-red-500/20 transition cursor-pointer inline-flex items-center gap-1">
+                        <button type="button"
+                                onclick="openGuestCancelModal('cancelOrderForm', 'Cancel Pending Order?', 'Order {{ $order->reference_number }} will be cancelled and removed from Times Square Kitchen. This cannot be undone.', 'Yes, Cancel Order')"
+                                class="h-[40px] px-3.5 rounded-xl border border-red-400/30 bg-red-500/10 text-red-300 text-xs font-semibold hover:bg-red-500/20 transition cursor-pointer inline-flex items-center gap-1">
                             <i class="bi bi-x-circle"></i>
                             <span>Cancel</span>
                         </button>
@@ -820,7 +822,67 @@
     {{-- 2. Fixed Bottom Navigation Bar --}}
     @include('guest.partials.bottom-nav', ['active' => 'track'])
 
+    {{-- Custom Madison Park Confirmation Modal (replaces ugly native browser confirm popup) --}}
+    <div id="guestCancelModal" role="dialog" aria-modal="true" aria-labelledby="guestCancelTitle"
+         class="hidden fixed inset-0 z-[9998] flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm"
+         onclick="if(event.target === this) closeGuestCancelModal()">
+        <div class="mp-confirm-dialog w-full max-w-[350px] rounded-2xl bg-[#0D1320] border border-[color:var(--mp-line-strong)] shadow-[0_24px_60px_rgba(0,0,0,0.85)] p-5 space-y-4">
+            <div class="flex items-start gap-3">
+                <span class="w-10 h-10 rounded-xl bg-rose-500/12 border border-rose-500/30 text-rose-400 flex items-center justify-center text-base shrink-0">
+                    <i class="bi bi-exclamation-triangle-fill"></i>
+                </span>
+                <div class="min-w-0">
+                    <h3 id="guestCancelTitle" class="font-serif text-base font-semibold text-[#F6F1E7] leading-snug">Cancel Item?</h3>
+                    <p id="guestCancelBody" class="text-xs text-[#98A0AE] leading-relaxed mt-1"></p>
+                </div>
+            </div>
+            <div class="grid grid-cols-2 gap-2.5 pt-1">
+                <button type="button" onclick="closeGuestCancelModal()"
+                        class="mp-btn-ghost !min-h-[42px] !py-2 !px-3 !text-xs">
+                    Keep It
+                </button>
+                <button type="button" id="guestCancelConfirmBtn" onclick="confirmGuestCancelAction()"
+                        class="min-h-[42px] py-2 px-3 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-semibold transition-colors cursor-pointer inline-flex items-center justify-center gap-1.5">
+                    <i class="bi bi-x-circle"></i>
+                    <span id="guestCancelConfirmLabel">Yes, Cancel</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
 </div>
+
+<script>
+let __pendingGuestCancelFormId = null;
+function openGuestCancelModal(formId, title, body, confirmLabel) {
+    __pendingGuestCancelFormId = formId;
+    const modal = document.getElementById('guestCancelModal');
+    document.getElementById('guestCancelTitle').textContent = title;
+    document.getElementById('guestCancelBody').textContent = body;
+    document.getElementById('guestCancelConfirmLabel').textContent = confirmLabel || 'Yes, Cancel';
+    const btn = document.getElementById('guestCancelConfirmBtn');
+    if (btn) btn.disabled = false;
+    modal.classList.remove('hidden');
+}
+function closeGuestCancelModal() {
+    __pendingGuestCancelFormId = null;
+    const modal = document.getElementById('guestCancelModal');
+    if (modal) modal.classList.add('hidden');
+}
+function confirmGuestCancelAction() {
+    if (!__pendingGuestCancelFormId) return;
+    const form = document.getElementById(__pendingGuestCancelFormId);
+    const btn = document.getElementById('guestCancelConfirmBtn');
+    if (btn) {
+        btn.disabled = true;
+        document.getElementById('guestCancelConfirmLabel').textContent = 'Cancelling...';
+    }
+    if (form) form.submit();
+}
+document.addEventListener('keydown', function(e) {
+    if (e.key === 'Escape') closeGuestCancelModal();
+});
+</script>
 
 @push('scripts')
 <script>
