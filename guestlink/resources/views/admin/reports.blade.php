@@ -20,13 +20,13 @@
         <div class="col-6 col-md-2">
             <a href="{{ route('admin.reports') }}" class="btn-ghost py-2 px-3 text-center d-block text-decoration-none">Reset</a>
         </div>
-        <div class="col-12 col-md-2 d-flex gap-2">
+        <div class="col-12 col-md-4 col-lg-2 d-flex gap-2">
             <a href="{{ route('admin.reports.export', ['date_from' => $dateFrom, 'date_to' => $dateTo]) }}"
-               class="btn-gold py-2 px-3 text-center flex-fill text-decoration-none"
+               class="btn-gold py-2 px-3 text-center flex-fill text-decoration-none text-nowrap"
                title="Download CSV Report">
                 <i class="bi bi-file-earmark-spreadsheet me-1"></i> CSV
             </a>
-            <button type="button" onclick="window.print()" class="btn-ghost py-2 px-3 text-center" title="Print Report">
+            <button type="button" onclick="window.print()" class="btn-ghost py-2 px-3 text-center flex-shrink-0" title="Print Report">
                 <i class="bi bi-printer"></i>
             </button>
         </div>
@@ -35,7 +35,7 @@
 
 <div class="row g-3">
     {{-- Request Stats --}}
-    <div class="col-md-4">
+    <div class="col-lg-4 col-md-6">
         <div class="table-card p-4 h-100 d-flex flex-column justify-content-between">
             <div>
                 <h2 class="mb-3 pb-2" style="font-family:var(--mp-font-display); font-size:1.02rem; font-weight:600; color:var(--mp-ivory); border-bottom:1px solid var(--mp-hairline);">
@@ -70,7 +70,7 @@
     </div>
 
     {{-- AI-Assistant Triage & Department Performance --}}
-    <div class="col-md-4">
+    <div class="col-lg-4 col-md-6">
         <div class="table-card p-4 h-100 d-flex flex-column justify-content-between">
             <div>
                 <h2 class="mb-3 pb-2" style="font-family:var(--mp-font-display); font-size:1.02rem; font-weight:600; color:var(--mp-ivory); border-bottom:1px solid var(--mp-hairline);">
@@ -109,7 +109,7 @@
     </div>
 
     {{-- Food Order Stats --}}
-    <div class="col-md-4">
+    <div class="col-lg-4 col-md-12">
         <div class="table-card p-4 h-100 d-flex flex-column justify-content-between">
             <div>
                 <h2 class="mb-3 pb-2" style="font-family:var(--mp-font-display); font-size:1.02rem; font-weight:600; color:var(--mp-ivory); border-bottom:1px solid var(--mp-hairline);">

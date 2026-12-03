@@ -140,7 +140,8 @@
         /* Nav Tabs */
         .nav-tabs-custom {
             display: flex;
-            gap: 0.5rem;
+            flex-wrap: wrap;
+            gap: 0.45rem;
             background: rgba(0,0,0,0.35);
             padding: 0.35rem;
             border-radius: 14px;
@@ -148,13 +149,13 @@
             border: 1px solid rgba(255,255,255,0.08);
         }
         .tab-btn {
-            flex: 1;
-            padding: 0.65rem 0.75rem;
+            flex: 1 1 140px;
+            padding: 0.62rem 0.7rem;
             border-radius: 10px;
             border: none;
             background: transparent;
             color: #8899AA;
-            font-size: 0.84rem;
+            font-size: 0.82rem;
             font-weight: 600;
             transition: all 0.2s;
             cursor: pointer;
@@ -162,6 +163,15 @@
             align-items: center;
             justify-content: center;
             gap: 0.4rem;
+            min-width: 0;
+            text-align: center;
+        }
+        @media (max-width: 575.98px) {
+            body { padding: 0.9rem 0.75rem; }
+            .qr-card-container { padding: 1.35rem 1rem; }
+            .nav-tabs-custom { flex-direction: column; }
+            .tab-btn { flex: 1 1 auto; width: 100%; font-size: 0.84rem; }
+            .tips-grid { grid-template-columns: 1fr; }
         }
         .tab-btn.active {
             background: linear-gradient(135deg, var(--gold), var(--gold-light));
@@ -307,8 +317,53 @@
             color: #0F172A !important;
         }
         html[data-theme="light"] .hotel-title,
-        html[data-theme="light"] .tip-title { color: #0F172A !important; }
-        html[data-theme="light"] .tip-desc { color: #475569 !important; }
+        html[data-theme="light"] .tip-title,
+        html[data-theme="light"] .scan-instruction { color: #0F172A !important; }
+        html[data-theme="light"] .tip-desc,
+        html[data-theme="light"] .scan-sub { color: #475569 !important; }
+        html[data-theme="light"] .room-selector-title { color: #7A5408 !important; }
+        html[data-theme="light"] .room-select-dropdown {
+            background-color: #FFFFFF !important;
+            border: 1px solid #CBD5E1 !important;
+            color: #0F172A !important;
+        }
+        html[data-theme="light"] .room-quick-pill:not(.active) {
+            background: #FFFFFF !important;
+            border: 1px solid #CBD5E1 !important;
+            color: #334155 !important;
+        }
+        html[data-theme="light"] .room-quick-pill:not(.active):hover {
+            background: #FBF7EC !important;
+            border-color: #B5892E !important;
+            color: #7A5408 !important;
+        }
+        html[data-theme="light"] .tab-btn:not(.active) {
+            color: #334155 !important;
+        }
+        html[data-theme="light"] .url-box {
+            color: #5E4005 !important;
+        }
+        html[data-theme="light"] .url-box .btn-outline-light {
+            color: #0F172A !important;
+            border-color: #CBD5E1 !important;
+            background: #FFFFFF !important;
+        }
+        html[data-theme="light"] .url-box .btn-outline-light:hover {
+            background: #F1F5F9 !important;
+            border-color: #94A3B8 !important;
+        }
+        html[data-theme="light"] .troubleshoot-box {
+            background: #FEF2F2 !important;
+            border-color: #FECACA !important;
+            color: #334155 !important;
+        }
+        html[data-theme="light"] .troubleshoot-title {
+            color: #991B1B !important;
+        }
+        html[data-theme="light"] .troubleshoot-box div,
+        html[data-theme="light"] .troubleshoot-box strong {
+            color: #334155 !important;
+        }
         .hotel-logo { width: 54px; height: 54px; filter: none; }
         .hotel-title { font-size: 1.15rem; letter-spacing: .2em; text-transform: uppercase; font-weight: 600; color: var(--mp-ivory); }
         .hotel-sub { color: var(--mp-gold); letter-spacing: .24em; font-size: .6875rem; }

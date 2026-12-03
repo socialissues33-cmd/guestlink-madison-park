@@ -3587,12 +3587,23 @@ html body button.btn-gold:active {
     transform: scale(0.98) !important;
 }
 
-/* Uniform single-chevron selects (prevents inline background shorthand breaking BS5 chevron) */
+/* Uniform single-chevron selects (prevents native double arrow & text-on-chevron collision) */
 html body select.form-select {
     -webkit-appearance: none !important;
     -moz-appearance: none !important;
     appearance: none !important;
     height: 40px;
+    padding-right: 2.25rem !important;
+    white-space: nowrap !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+}
+html body select.form-select::-ms-expand {
+    display: none !important;
+}
+html body select.form-select::picker-icon {
+    display: none !important;
+    content: none !important;
 }
 
 /* Clean flat solid logo-gold active sidebar tile & calm active row (no outer glow) */
@@ -3694,4 +3705,167 @@ html[data-theme="light"] .mp-shell .mp-banner-cta-circle {
     background: #C9A24A !important;
     border-color: #C9A24A !important;
     color: #141006 !important;
+}
+
+/* ==========================================================================
+   7. PC & MOBILE RESPONSIVE UI/UX POLISH (NON-DESTRUCTIVE OVERLAY)
+   ========================================================================== */
+
+/* A. Guest Portal PC Desktop Frame Alignment (>= 768px): keep fixed nav/cart/drawers docked cleanly inside rounded .mp-shell */
+@media (min-width: 768px) {
+    html body nav[aria-label="Guest navigation"].fixed.bottom-0 {
+        bottom: 1.15rem !important;
+        border-bottom-left-radius: 25px !important;
+        border-bottom-right-radius: 25px !important;
+        border-left: 1px solid rgba(201, 162, 74, 0.24) !important;
+        border-right: 1px solid rgba(201, 162, 74, 0.24) !important;
+        border-bottom: 1px solid rgba(201, 162, 74, 0.24) !important;
+    }
+    html[data-theme="light"] body nav[aria-label="Guest navigation"].fixed.bottom-0 {
+        border-left-color: #D4CFC2 !important;
+        border-right-color: #D4CFC2 !important;
+        border-bottom-color: #D4CFC2 !important;
+    }
+    html body #floatingCartBar {
+        bottom: calc(1.15rem + 98px) !important;
+    }
+    html body #cartBottomSheet,
+    html body #aiConciergeDrawer {
+        bottom: 1.15rem !important;
+        border-radius: 24px !important;
+        border: 1px solid var(--mp-line-strong) !important;
+        max-height: calc(88dvh - 2.3rem) !important;
+    }
+}
+
+/* B. Compact Laptop PC Fit (992px–1400px): prevent 1-row topbar wrapping & horizontal scroll on #requestsTable / #dashboardStreamTable */
+@media (min-width: 992px) and (max-width: 1400px) {
+    html body .topbar {
+        padding: 0.72rem 1.15rem !important;
+        gap: 0.6rem !important;
+        flex-wrap: nowrap !important;
+    }
+    html body .topbar > div:first-child {
+        min-width: 0 !important;
+        flex: 1 1 auto !important;
+    }
+    html body .topbar-title {
+        font-size: 1.05rem !important;
+        white-space: nowrap !important;
+        overflow: hidden !important;
+        text-overflow: ellipsis !important;
+    }
+    html body .topbar-controls {
+        gap: 0.4rem !important;
+        flex-shrink: 0 !important;
+    }
+    html body #requestsTable th,
+    html body #requestsTable td,
+    html body #dashboardStreamTable th,
+    html body #dashboardStreamTable td {
+        padding: 0.54rem 0.42rem !important;
+        font-size: 0.76rem !important;
+    }
+    html body #requestsTable td:nth-child(4) {
+        max-width: 195px !important;
+    }
+    html body #requestsTable .room-badge-formal,
+    html body #dashboardStreamTable .room-badge-formal {
+        padding: 0.16rem 0.42rem !important;
+        font-size: 0.7rem !important;
+    }
+    html body #requestsTable .action-link-formal,
+    html body #dashboardStreamTable .action-link-formal {
+        padding: 0.28rem 0.5rem !important;
+        font-size: 0.72rem !important;
+        white-space: nowrap !important;
+    }
+}
+@media (min-width: 992px) and (max-width: 1360px) {
+    html body .topbar-telemetry .telemetry-date {
+        display: none !important;
+    }
+}
+
+/* C. Mobile Ergonomics & Anti-Zoom (<= 767.98px) */
+@media (max-width: 767.98px) {
+    /* Prevent iOS Safari forced viewport zoom on focus */
+    html body .form-control,
+    html body .form-select,
+    html body .form-dark-control,
+    html body .mp-input,
+    html body #aiConciergeInput {
+        font-size: 16px !important;
+    }
+
+    /* Fix Staff Notification Dropdown overflowing off the left edge of 360px–430px phones */
+    html body #topbarNotifDropdown.show {
+        position: fixed !important;
+        top: 62px !important;
+        left: 10px !important;
+        right: 10px !important;
+        width: auto !important;
+        max-width: none !important;
+        transform: none !important;
+        z-index: 1090 !important;
+        overflow: hidden !important;
+    }
+    html body #topbarNotifDropdown > div:first-child {
+        gap: 0.4rem !important;
+        padding-left: 0.85rem !important;
+        padding-right: 0.85rem !important;
+    }
+    html body #topbarNotifDropdown > div:first-child > div:first-child {
+        min-width: 0 !important;
+        overflow: hidden !important;
+    }
+    html body #topbarNotifDropdown > div:first-child > div:last-child {
+        flex-shrink: 0 !important;
+    }
+    html body #topbarNotifDropdown .notif-filter-tab {
+        font-size: 0.7rem !important;
+        padding: 0.32rem 0.25rem !important;
+    }
+
+    /* Horizontal swipe strip for segmented filter tabs (stops 3-4 tall stacked rows on phones) */
+    html body .filter-segmented {
+        display: flex !important;
+        flex-wrap: nowrap !important;
+        overflow-x: auto !important;
+        max-width: 100% !important;
+        scrollbar-width: none !important;
+        -webkit-overflow-scrolling: touch !important;
+    }
+    html body .filter-segmented::-webkit-scrollbar {
+        display: none !important;
+    }
+    html body .filter-segmented .seg-tab {
+        flex-shrink: 0 !important;
+        white-space: nowrap !important;
+    }
+
+    /* Smooth touch scroll on responsive data tables & comfortable mobile action tap targets */
+    html body .table-responsive {
+        -webkit-overflow-scrolling: touch;
+    }
+    html body .data-table td .btn-sm,
+    html body .data-table td .action-icon-btn {
+        min-height: 34px !important;
+        min-width: 34px !important;
+        display: inline-flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+    }
+
+    /* Compact collapsed Live Guest Chat pill on mobile so it doesn't cover full-width form selects */
+    html body .floating-chat-dock.is-collapsed {
+        left: auto !important;
+        right: 12px !important;
+        width: auto !important;
+        max-width: calc(100vw - 24px) !important;
+        bottom: calc(74px + env(safe-area-inset-bottom, 0px)) !important;
+    }
+    html body .floating-chat-dock {
+        bottom: calc(74px + env(safe-area-inset-bottom, 0px)) !important;
+    }
 }

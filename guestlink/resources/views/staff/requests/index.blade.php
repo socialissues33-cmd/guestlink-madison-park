@@ -190,7 +190,7 @@
         <input type="hidden" name="period" value="{{ request('period') }}">
         @endif
         <div class="row g-2 align-items-end">
-            <div class="col-12 col-md-4 col-xl-3">
+            <div class="col-12 col-md-4 col-xl-2">
                 <label class="form-label">Live Search</label>
                 <div class="search-control-wrap">
                     <i class="bi bi-search"></i>
@@ -198,7 +198,7 @@
                            id="requestsSearchInput"
                            name="search"
                            class="form-control"
-                           placeholder="Ref #, room, keywords..."
+                           placeholder="Ref #, room, keyword..."
                            value="{{ request('search') }}"
                            onkeyup="liveFilterRequests(this.value)"
                            autocomplete="off">
@@ -207,22 +207,22 @@
             <div class="col-6 col-md-4 col-xl-2">
                 <label class="form-label">Department</label>
                 <select id="requestsDeptSelect" name="department" class="form-select" onchange="liveFilterRequests()">
-                    <option value="">All Departments</option>
+                    <option value="">All Depts</option>
                     @foreach(['Front Desk', 'Maintenance', 'Housekeeping'] as $deptOpt)
                     <option value="{{ $deptOpt }}" {{ strcasecmp((string) request('department'), $deptOpt) === 0 ? 'selected' : '' }}>{{ $deptOpt }}</option>
                     @endforeach
                 </select>
             </div>
-            <div class="col-6 col-md-4 col-xl-1">
+            <div class="col-6 col-md-4 col-xl-2">
                 <label class="form-label">Type</label>
                 <select id="requestsTypeSelect" name="type" class="form-select" onchange="liveFilterRequests()">
-                    <option value="">All</option>
+                    <option value="">All Types</option>
                     <option value="event" {{ request('type') === 'event' ? 'selected' : '' }}>Event / Appt</option>
                     <option value="service" {{ request('type') === 'service' ? 'selected' : '' }}>Service</option>
-                    <option value="maintenance" {{ request('type') === 'maintenance' ? 'selected' : '' }}>Maint.</option>
+                    <option value="maintenance" {{ request('type') === 'maintenance' ? 'selected' : '' }}>Maintenance</option>
                 </select>
             </div>
-            <div class="col-6 col-md-3 col-xl-2">
+            <div class="col-6 col-md-4 col-xl-2">
                 <label class="form-label">Status</label>
                 <select id="requestsStatusSelect" name="status" class="form-select" onchange="liveFilterRequests()">
                     <option value="">All Statuses</option>
@@ -240,7 +240,7 @@
                     @endforeach
                 </select>
             </div>
-            <div class="col-12 col-md-8 col-xl-2 d-flex gap-2">
+            <div class="col-12 col-md-4 col-xl-2 d-flex gap-2">
                 <button type="submit" class="btn-gold flex-fill d-inline-flex align-items-center justify-content-center gap-1 text-nowrap" style="height:40px;">
                     <i class="bi bi-funnel"></i><span>Apply</span>
                 </button>
@@ -339,9 +339,9 @@
                     <th>Guest &amp; Request</th>
                     <th>Status</th>
                     <th>Priority</th>
-                    <th>AI Triage</th>
+                    <th class="d-none d-xxl-table-cell">AI Triage</th>
                     <th>Department</th>
-                    <th>Time</th>
+                    <th class="d-none d-xxl-table-cell">Time</th>
                     <th style="text-align:right;">Action</th>
                 </tr>
             </thead>
@@ -434,7 +434,7 @@
                         <span class="text-secondary opacity-50">—</span>
                         @endif
                     </td>
-                    <td>
+                    <td class="d-none d-xxl-table-cell">
                         @if($req->aiTriage)
                         <span class="badge badge-status-dept" title="AI Assessed: {{ $req->aiTriage->suggested_priority }} priority">
                             <i class="bi bi-stars me-1" style="color:var(--mp-gold);"></i>{{ ucfirst($req->aiTriage->status) }}
@@ -445,7 +445,7 @@
                     </td>
                     <td>
                         <span class="badge badge-status-dept">
-                            {{ $req->department ?? 'Engineering' }}
+                            {{ $req->department ?? 'Front Desk' }}
                         </span>
                         @if($req->assignedTo)
                         <div class="text-secondary small mt-1" style="font-size:0.7rem; white-space:nowrap;">
@@ -453,7 +453,7 @@
                         </div>
                         @endif
                     </td>
-                    <td class="text-secondary small" style="white-space:nowrap;">
+                    <td class="text-secondary small d-none d-xxl-table-cell" style="white-space:nowrap;">
                         <i class="bi bi-clock me-1 opacity-50"></i>{{ $req->created_at->diffForHumans() }}
                     </td>
                     <td style="text-align:right; white-space:nowrap;" onclick="event.stopPropagation();">

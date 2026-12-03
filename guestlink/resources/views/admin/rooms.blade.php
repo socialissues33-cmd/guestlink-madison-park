@@ -323,12 +323,12 @@
                         </div>
                     </div>
                 </div>
-                <div class="modal-footer d-flex justify-content-between" style="border-color:rgba(201,168,76,0.2);">
+                <div class="modal-footer d-flex justify-content-between flex-wrap gap-2" style="border-color:rgba(201,168,76,0.2);">
                     <button type="button" class="btn-ghost px-3 py-2" style="font-size:0.75rem;"
                             onclick="document.getElementById('wifiPassInput').value='mp' + Math.floor(1000 + Math.random()*9000);">
                         <i class="bi bi-arrow-repeat me-1"></i> Generate New Reset Key
                     </button>
-                    <div class="d-flex gap-2">
+                    <div class="d-flex gap-2 flex-wrap ms-auto">
                         <button type="button" class="btn-ghost px-3 py-2" data-bs-dismiss="modal">Close</button>
                         <button type="submit" class="btn-gold px-4 py-2">Reset &amp; Update Wi-Fi QR</button>
                     </div>

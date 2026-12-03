@@ -6,34 +6,34 @@
 
 {{-- Slide-up Full Screen / Drawer Modal for Mobile (Triggered from Header & contextual actions) --}}
 <div id="aiConciergeBackdrop" style="z-index:9999;" class="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm hidden opacity-0 transition-opacity duration-300" onclick="closeAiConciergeDrawer(event)">
-    <div id="aiConciergeDrawer" class="fixed inset-x-0 bottom-0 max-w-md mx-auto h-[88dvh] bg-[#080C14] border-t border-[color:var(--mp-line-strong)] rounded-t-[24px] shadow-[0_-24px_60px_rgba(0,0,0,0.85)] flex flex-col transform translate-y-full transition-transform duration-300 ease-out overflow-hidden" onclick="event.stopPropagation()">
+    <div id="aiConciergeDrawer" role="dialog" aria-modal="true" aria-label="Madi AI Concierge" class="fixed inset-x-0 bottom-0 max-w-md mx-auto h-[88dvh] bg-[#080C14] border-t border-[color:var(--mp-line-strong)] rounded-t-[24px] shadow-[0_-24px_60px_rgba(0,0,0,0.85)] flex flex-col transform translate-y-full transition-transform duration-300 ease-out overflow-hidden" onclick="event.stopPropagation()">
 
         {{-- Drawer Drag Handle & Top Header --}}
-        <div class="px-5 pt-3 pb-3.5 border-b border-[color:var(--mp-hairline)] bg-[#0D1320]/95 backdrop-blur-xl shrink-0">
+        <div class="px-4 sm:px-5 pt-3 pb-3.5 border-b border-[color:var(--mp-hairline)] bg-[#0D1320]/95 backdrop-blur-xl shrink-0">
             <div class="w-10 h-1 bg-white/15 rounded-full mx-auto mb-3"></div>
-            <div class="flex items-center justify-between">
-                <div class="flex items-center gap-3">
-                    <div class="relative w-10 h-10 rounded-xl bg-[rgba(201,162,74,0.1)] border border-[color:var(--mp-line-strong)] flex items-center justify-center text-base text-[color:var(--mp-gold-bright)]">
+            <div class="flex items-center justify-between gap-2">
+                <div class="flex items-center gap-2.5 min-w-0 flex-1">
+                    <div class="relative w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-[rgba(201,162,74,0.1)] border border-[color:var(--mp-line-strong)] flex items-center justify-center text-base text-[color:var(--mp-gold-bright)] shrink-0">
                         <i class="bi bi-stars"></i>
                         <span class="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-emerald-400 border-2 border-[#0D1320]"></span>
                     </div>
-                    <div>
-                        <span class="font-serif font-semibold text-[0.95rem] text-[#F6F1E7] tracking-wide block leading-tight">
+                    <div class="min-w-0">
+                        <span class="font-serif font-semibold text-[0.92rem] sm:text-[0.95rem] text-[#F6F1E7] tracking-wide block leading-tight truncate">
                             Madi &middot; AI Concierge
                         </span>
-                        <span class="text-[11px] text-[#8C94A4] block mt-0.5">
-                            Room {{ $roomNum }} &middot; Madison Park 24/7 AI
+                        <span class="text-[11px] text-[#8C94A4] block mt-0.5 truncate">
+                            Room {{ $roomNum }} &middot; 24/7 Hotel AI
                         </span>
                     </div>
                 </div>
-                <div class="flex items-center gap-1.5">
+                <div class="flex items-center gap-1.5 shrink-0">
                     <button type="button" onclick="resetAiConciergeChat()" title="Start a clean new conversation" aria-label="New chat"
                             class="h-8 px-2.5 rounded-full bg-white/[0.04] border border-[color:var(--mp-hairline-md)] text-[#E7E2D7] hover:text-[color:var(--mp-gold-bright)] hover:border-[color:var(--mp-line-strong)] inline-flex items-center gap-1 text-[11px] font-semibold cursor-pointer transition-colors whitespace-nowrap">
                         <i class="bi bi-plus-lg text-[11px]"></i>
                         <span>New Chat</span>
                     </button>
                     <button type="button" onclick="closeAiConciergeDrawer()" title="Close concierge" aria-label="Close concierge"
-                            class="w-8 h-8 rounded-full bg-white/[0.04] border border-[color:var(--mp-hairline-md)] text-[#A8A397] hover:text-white hover:border-white/25 flex items-center justify-center text-xs cursor-pointer transition-colors">
+                            class="w-9 h-9 rounded-full bg-white/[0.04] border border-[color:var(--mp-hairline-md)] text-[#A8A397] hover:text-white hover:border-white/25 flex items-center justify-center text-xs cursor-pointer transition-colors">
                         <i class="bi bi-x-lg"></i>
                     </button>
                 </div>
@@ -144,7 +144,7 @@
                         <i class="bi bi-camera" id="photoBtnIcon"></i>
                     </button>
 
-                    <div class="relative flex-1 flex items-center bg-[#080C14] border border-[color:var(--mp-hairline-md)] focus-within:border-[color:var(--mp-gold)] rounded-xl transition-colors">
+                    <div class="relative flex-1 min-w-0 flex items-center bg-[#080C14] border border-[color:var(--mp-hairline-md)] focus-within:border-[color:var(--mp-gold)] rounded-xl transition-colors">
                         <textarea id="aiConciergeInput" rows="1" maxlength="1000"
                                   placeholder="Ask Madi anything..."
                                   class="w-full pl-3.5 pr-2 py-2.5 bg-transparent text-[#F6F1E7] text-xs focus:outline-none placeholder:text-[#647082] resize-none leading-relaxed"
@@ -173,6 +173,18 @@
 const aiConciergeToken = "{{ $conciergeToken }}";
 const conciergeAskEndpoint = "{{ route('guest.concierge.ask', $conciergeToken) }}";
 const conciergeTicketEndpoint = "{{ route('guest.concierge.ticket', $conciergeToken) }}";
+document.addEventListener('keydown', function(e) {
+    if (e.key === 'Escape') {
+        const bd = document.getElementById('aiConciergeBackdrop');
+        if (bd && !bd.classList.contains('hidden') && typeof closeAiConciergeDrawer === 'function') {
+            closeAiConciergeDrawer();
+        }
+        const cb = document.getElementById('cartDrawerBackdrop');
+        if (cb && !cb.classList.contains('hidden') && typeof closeCartDrawer === 'function') {
+            closeCartDrawer();
+        }
+    }
+});
 const serviceFormRoute = "{{ route('guest.service', $conciergeToken) }}";
 const maintenanceFormRoute = "{{ route('guest.maintenance', $conciergeToken) }}";
 const foodMenuRoute = "{{ route('guest.food', $conciergeToken) }}";

@@ -367,7 +367,7 @@
 
                 @if(!empty($serviceRequest->photo_path))
                 <div class="mt-3 pt-3" style="border-top:1px dashed rgba(201,162,74,0.24);">
-                    <div class="d-flex align-items-center justify-content-between mb-2">
+                    <div class="d-flex align-items-center justify-content-between flex-wrap gap-1 mb-2">
                         <span style="color:#E6CA7A; font-size:0.72rem; font-weight:700; text-transform:uppercase; letter-spacing:0.08em;">
                             <i class="bi bi-camera me-1"></i>Attached Guest Photo
                         </span>
@@ -640,7 +640,7 @@
                 <form method="POST" action="{{ route('requests.ai-review', $serviceRequest) }}" id="modifyAI" class="p-3 rounded-3" style="background:rgba(8,13,24,0.82); border:1px solid rgba(246,241,231,0.09);">
                     @csrf
                     <input type="hidden" name="action" value="modify">
-                    <div class="d-flex align-items-center justify-content-between mb-2">
+                    <div class="d-flex align-items-center justify-content-between flex-wrap gap-1 mb-2">
                         <span style="font-size:0.68rem; letter-spacing:0.09em; text-transform:uppercase; color:#A8A397; font-weight:700;">
                             Adjust Triage &amp; Apply to Ticket
                         </span>
@@ -690,7 +690,7 @@
                             </select>
                         </div>
                         <div class="col-md-2 col-12">
-                            <button type="submit" class="btn-gold w-100 py-1.5 d-inline-flex align-items-center justify-content-center gap-1" style="font-size:0.76rem; font-weight:700; border-radius:9px; height:36px;">
+                            <button type="submit" class="btn-gold w-100 py-1.5 d-inline-flex align-items-center justify-content-center gap-1" style="font-size:0.76rem; font-weight:700; border-radius:9px; height:40px;">
                                 <i class="bi bi-check2"></i> Apply
                             </button>
                         </div>
@@ -805,7 +805,7 @@
                     <div class="col-md-3 col-sm-6">
                         <label class="form-label mb-1" style="font-size:0.72rem; font-weight:700; color:#A8A397;">Assign Staff</label>
                         <select name="assigned_to" class="form-select form-dark-control">
-                            <option value="">— Unassigned —</option>
+                            <option value="">Unassigned</option>
                             @php
                                 $staffList = $assignableStaff ?? ($maintenanceStaff ?? collect([]));
                             @endphp
@@ -968,7 +968,7 @@
             </div>
             <div class="modal-body py-3">
                 <div class="p-3 rounded-3 mb-3" id="modalAlertBox" style="background:rgba(255,255,255,0.04); border:1px solid rgba(201,168,76,0.25);">
-                    <div class="d-flex align-items-center justify-content-between mb-2">
+                    <div class="d-flex align-items-center justify-content-between flex-wrap gap-1 mb-2">
                         <span style="font-size:0.75rem; color:#8899AA; text-transform:uppercase;">Workflow Transition</span>
                         <span id="modalTransitionBadge" class="badge" style="background:rgba(201,168,76,0.2); color:#E8D08D; font-size:0.75rem;">
                             {{ $serviceRequest->status }} &rarr; Target
@@ -1223,9 +1223,9 @@
         @if($serviceRequest->status !== 'closed')
         {{-- Compact Composer Footer --}}
         <div class="p-2.5 border-top flex-shrink-0" style="background:#0F1727; border-color:rgba(246,241,231,0.08) !important;">
-            {{-- Clean AI Action Row --}}
-            <div class="d-flex align-items-center justify-content-between gap-1.5 mb-2">
-                <div class="d-flex align-items-center gap-1.5">
+            {{-- Clean AI Action Row (wraps gracefully on narrow 360px phones) --}}
+            <div class="d-flex align-items-center justify-content-between flex-wrap gap-1.5 mb-2">
+                <div class="d-flex align-items-center gap-1.5 flex-wrap">
                     <button type="button" onclick="triggerAiAutoReply();" id="btnChatAiAutoSend" class="floating-quick-chip" style="background:rgba(201,162,74,0.2); border-color:#C9A24A; color:#F6F1E7; font-weight:600; padding:0.24rem 0.65rem;" title="Generate Madi AI reply and send directly">
                         <i class="bi bi-lightning-charge-fill text-gold" id="chatAiAutoSendIcon"></i> <span id="chatAiAutoSendText">Instant Madi Reply</span>
                     </button>

@@ -229,7 +229,7 @@
                 {{ $attentionTickets->count() }} Immediate Attention
             </span>
         </div>
-        <div class="d-flex align-items-center gap-2">
+        <div class="d-flex align-items-center gap-2 flex-wrap">
             <span style="font-size:0.72rem; color:var(--muted);">Prioritized for rapid staff intervention</span>
             <a href="{{ route('requests.index', ['priority' => 'Urgent']) }}" class="btn-ghost px-2 py-1 text-decoration-none" style="font-size:0.75rem;">
                 All Urgent &rarr;
@@ -310,7 +310,7 @@
     <div class="{{ $canSeeKitchenOnDash ? 'col-xl-8' : 'col-12' }} col-12">
         <div class="table-card">
             <div class="d-flex align-items-center justify-content-between p-3 border-bottom flex-wrap gap-2" style="border-color:rgba(201,168,76,0.18) !important;">
-                <div class="d-flex align-items-center gap-2">
+                <div class="d-flex align-items-center gap-2 flex-wrap">
                     <i class="bi bi-activity text-gold" style="font-size:1.1rem;"></i>
                     <div>
                         <span style="font-weight:700; font-size:0.95rem; color:#fff;">
@@ -360,7 +360,7 @@
                     <input type="hidden" name="filter" value="{{ request('filter') }}">
                     @endif
                     <div class="row g-2 align-items-end">
-                        <div class="col-md-3 col-12">
+                        <div class="col-12 col-md-6 col-xxl-4">
                             <label class="form-label" style="font-size:0.75rem; color:#8899AA; text-transform:uppercase; font-weight:600; letter-spacing:0.5px;">Live Search</label>
                             <div class="search-control-wrap">
                                 <i class="bi bi-search"></i>
@@ -368,13 +368,13 @@
                                        id="dashboardStreamSearch"
                                        name="search"
                                        class="form-control"
-                                       placeholder="Ref #, room, keywords..."
+                                       placeholder="Ref #, room, keyword..."
                                        value="{{ request('search') }}"
                                        oninput="liveFilterDashboardStream()"
                                        autocomplete="off">
                             </div>
                         </div>
-                        <div class="col-md-2 col-6">
+                        <div class="col-6 col-md-3 col-xxl-2">
                             <label class="form-label" style="font-size:0.72rem; color:#8899AA; font-weight:600;">Type</label>
                             <select id="dashboardStreamType" name="type" class="form-select" onchange="liveFilterDashboardStream()" style="height:40px; font-size:0.82rem;">
                                 <option value="">All Types</option>
@@ -382,7 +382,7 @@
                                 <option value="maintenance" {{ request('type') === 'maintenance' ? 'selected' : '' }}>Maintenance</option>
                             </select>
                         </div>
-                        <div class="col-md-2 col-6">
+                        <div class="col-6 col-md-3 col-xxl-2">
                             <label class="form-label" style="font-size:0.72rem; color:#8899AA; font-weight:600;">Status</label>
                             <select id="dashboardStreamStatus" name="status" class="form-select" onchange="liveFilterDashboardStream()" style="height:40px; font-size:0.82rem;">
                                 <option value="">All Statuses</option>
@@ -391,7 +391,7 @@
                                 @endforeach
                             </select>
                         </div>
-                        <div class="col-md-2 col-6">
+                        <div class="col-12 col-md-6 col-xxl-2">
                             <label class="form-label" style="font-size:0.72rem; color:#8899AA; font-weight:600;">Priority</label>
                             <select id="dashboardStreamPriority" name="priority" class="form-select" onchange="liveFilterDashboardStream()" style="height:40px; font-size:0.82rem;">
                                 <option value="">All Priorities</option>
@@ -400,7 +400,7 @@
                                 @endforeach
                             </select>
                         </div>
-                        <div class="col-md-3 col-12 d-flex gap-2">
+                        <div class="col-12 col-md-6 col-xxl-2 d-flex gap-2">
                             <button type="submit" class="btn-gold flex-fill d-inline-flex align-items-center justify-content-center gap-1 text-nowrap" style="height:40px; font-size:0.84rem; border-radius:10px;">
                                 <i class="bi bi-funnel"></i><span>Apply</span>
                             </button>

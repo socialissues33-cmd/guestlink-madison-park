@@ -275,7 +275,7 @@
                 </div>
 
                 {{-- Section 1: Event Details --}}
-                <div class="grid grid-cols-2 gap-3">
+                <div class="grid grid-cols-1 min-[400px]:grid-cols-2 gap-3">
                     <div>
                         <label class="mp-label">Event Type <span class="text-rose-400">*</span></label>
                         <select name="event_type" required class="mp-input appearance-none !py-2.5 !text-xs">
@@ -295,7 +295,7 @@
                     </div>
                 </div>
 
-                <div class="grid grid-cols-2 gap-3">
+                <div class="grid grid-cols-1 min-[400px]:grid-cols-2 gap-3">
                     <div>
                         <label class="mp-label">Target Event Date <span class="text-rose-400">*</span></label>
                         <input type="date" name="event_date" required min="{{ date('Y-m-d') }}" value="{{ date('Y-m-d', strtotime('+3 days')) }}"
@@ -312,7 +312,7 @@
                     </div>
                 </div>
 
-                <div class="grid grid-cols-2 gap-3">
+                <div class="grid grid-cols-1 min-[400px]:grid-cols-2 gap-3">
                     <div>
                         <label class="mp-label">Seating Layout</label>
                         <select name="seating_layout" class="mp-input appearance-none !py-2.5 !text-xs">
@@ -342,7 +342,7 @@
                         </span>
                         <span class="text-[10px] text-[#8C94A4]">Ground Floor</span>
                     </div>
-                    <div class="grid grid-cols-2 gap-2.5">
+                    <div class="grid grid-cols-1 min-[400px]:grid-cols-2 gap-2.5">
                         <div>
                             <label class="mp-label">Visit Date</label>
                             <input type="date" name="appointment_date" min="{{ date('Y-m-d') }}" value="{{ date('Y-m-d') }}"
@@ -367,7 +367,7 @@
                 </div>
 
                 {{-- Section 3: Contact & Host Information --}}
-                <div class="grid grid-cols-2 gap-3">
+                <div class="grid grid-cols-1 min-[400px]:grid-cols-2 gap-3">
                     <div>
                         <label class="mp-label">Contact Person <span class="text-rose-400">*</span></label>
                         <input type="text" name="guest_name" value="{{ old('guest_name') }}" required
@@ -380,7 +380,7 @@
                     </div>
                 </div>
 
-                <div class="grid grid-cols-2 gap-3">
+                <div class="grid grid-cols-1 min-[400px]:grid-cols-2 gap-3">
                     <div>
                         <label class="mp-label">Company / Host</label>
                         <input type="text" name="organization" value="{{ old('organization') }}"

@@ -664,14 +664,19 @@
         .ai-badge { background: rgba(201,168,76,0.15); border: 1px solid rgba(201,168,76,0.4); color: #E6CB7E; border-radius: 20px; padding: 0.2rem 0.6rem; font-size: 0.7rem; font-weight: 600; }
 
         /* ── KDS Stepper ───────────────────────────────────────────────── */
-        .stepper-track { display: flex; align-items: center; justify-content: space-between; position: relative; margin: 1.5rem 0; }
+        .stepper-track { display: flex; align-items: flex-start; justify-content: space-between; position: relative; margin: 1.5rem 0; }
         .stepper-line { position: absolute; top: 18px; left: 20px; right: 20px; height: 3px; background: rgba(255,255,255,0.1); z-index: 1; }
         .stepper-progress { position: absolute; top: 18px; left: 20px; height: 3px; background: linear-gradient(90deg, #C9A84C, #22c55e); z-index: 2; transition: width 0.4s ease; }
-        .step-item { position: relative; z-index: 3; display: flex; flex-direction: column; align-items: center; text-align: center; }
+        .step-item { position: relative; z-index: 3; display: flex; flex-direction: column; align-items: center; text-align: center; flex: 1; min-width: 0; padding: 0 2px; }
         .step-circle { width: 38px; height: 38px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 0.85rem; font-weight: 700; background: #0D1726; border: 2px solid rgba(255,255,255,0.2); color: var(--muted); transition: all 0.3s; }
         .step-item.active .step-circle { border-color: var(--gold); background: var(--gold); color: #0B1422; box-shadow: 0 0 15px rgba(201,168,76,0.5); }
         .step-item.completed .step-circle { border-color: #22c55e; background: #22c55e; color: #0B1422; }
-        .step-label { font-size: 0.72rem; color: var(--muted); margin-top: 0.4rem; font-weight: 500; }
+        .step-label { font-size: 0.72rem; color: var(--muted); margin-top: 0.4rem; font-weight: 500; line-height: 1.25; }
+        @media (max-width: 575.98px) {
+            .stepper-line, .stepper-progress { top: 14px; }
+            .step-circle { width: 30px; height: 30px; font-size: 0.75rem; }
+            .step-label { font-size: 0.64rem; }
+        }
         .step-item.active .step-label { color: var(--gold); font-weight: 700; }
         .step-item.completed .step-label { color: #86efac; }
 
@@ -714,7 +719,8 @@
         .mobile-bottom-nav {
             position: fixed;
             bottom: 0; left: 0; right: 0;
-            height: 64px;
+            height: auto;
+            min-height: calc(64px + env(safe-area-inset-bottom, 0px));
             background: rgba(11, 20, 34, 0.97);
             backdrop-filter: blur(20px);
             -webkit-backdrop-filter: blur(20px);
@@ -793,7 +799,11 @@
             }
             .main-content {
                 margin-left: 0 !important;
-                padding-bottom: 74px; /* Space for bottom navigation bar on handhelds */
+            }
+            @media (max-width: 767.98px) {
+                .main-content {
+                    padding-bottom: calc(76px + env(safe-area-inset-bottom, 0px));
+                }
             }
             .topbar {
                 padding: 0.6rem 0.85rem;
@@ -1396,14 +1406,22 @@ function toggleSidebar(show) {
     }
 }
 
-// Auto-close sidebar on mobile navigation
+// Auto-close sidebar on mobile/tablet navigation & Escape key
 document.addEventListener('DOMContentLoaded', function() {
     document.querySelectorAll('#sidebar .nav-item, #sidebar .btn-signout').forEach(function(item) {
         item.addEventListener('click', function() {
-            if (window.innerWidth <= 768) {
+            if (window.innerWidth < 992) {
                 toggleSidebar(false);
             }
         });
+    });
+    document.addEventListener('keydown', function(e) {
+        if (e.key === 'Escape') {
+            const sidebar = document.getElementById('sidebar');
+            if (sidebar && sidebar.classList.contains('open')) {
+                toggleSidebar(false);
+            }
+        }
     });
 });
 

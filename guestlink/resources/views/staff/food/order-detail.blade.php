@@ -7,7 +7,7 @@
     <a href="{{ route('food.orders') }}" class="btn-ghost px-3 py-1 text-decoration-none d-inline-flex align-items-center gap-1" style="font-size:0.8rem;">
         <i class="bi bi-arrow-left"></i> Back to Orders
     </a>
-    <div class="d-flex align-items-center gap-2">
+    <div class="d-flex align-items-center gap-2 flex-wrap">
         <button type="button" onclick="window.print()" class="btn-ghost px-3 py-1 d-inline-flex align-items-center gap-1" style="font-size:0.8rem;">
             <i class="bi bi-printer"></i> Print Kitchen / Delivery Slip
         </button>
@@ -40,7 +40,7 @@
 <div class="table-card p-4 mb-4">
     <div class="stepper-track">
         <div class="stepper-line"></div>
-        <div class="stepper-progress" style="width: calc({{ $progressPercent }}% * 0.88);"></div>
+        <div class="stepper-progress" style="width: calc((100% - 40px) * {{ $progressPercent / 100 }});"></div>
         @foreach($steps as $key => $s)
             @php
                 $idx = array_search($key, $statusOrder);
@@ -83,7 +83,7 @@
                         <code style="color:#C9A84C; font-size:0.85rem; font-weight:700;">{{ $foodOrder->reference_number }}</code>
                     </div>
                 </div>
-                <div class="text-end">
+                <div class="text-sm-end">
                     <div style="font-size:0.7rem; color:#8899AA; text-transform:uppercase; letter-spacing:1px;">
                         {{ $isDineIn ? 'Pre-Order · Dine-In' : 'Room Delivery' }}
                     </div>

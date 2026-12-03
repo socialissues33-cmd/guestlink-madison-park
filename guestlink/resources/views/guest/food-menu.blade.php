@@ -23,7 +23,7 @@
 @endpush
 
 @section('content')
-<div class="mp-shell pb-36 antialiased">
+<div class="mp-shell pb-48 antialiased">
 
     {{-- 1. Shared Sticky Frosted Header --}}
     @include('guest.partials.header', ['subtitle' => 'In-Room Dining'])
@@ -162,7 +162,7 @@
                     <div class="text-sm font-serif font-semibold text-[#F6F1E7] leading-tight mp-num">
                         ₱<span id="cartTotal">0.00</span>
                     </div>
-                    <div class="text-[11px] text-[#A8A397] mt-0.5 truncate">Review room delivery ticket</div>
+                    <div class="text-[11px] text-[#A8A397] mt-0.5 truncate">Tap to review order</div>
                 </div>
             </div>
             <button type="button" class="mp-btn !min-h-[38px] !px-4 !py-1.5 !text-xs shrink-0">
@@ -177,7 +177,7 @@
          class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm transition-opacity"
          onclick="closeCartDrawer()"></div>
 
-    <div id="cartBottomSheet"
+    <div id="cartBottomSheet" role="dialog" aria-modal="true" aria-label="Dining Cart"
          class="fixed bottom-0 inset-x-0 z-50 max-w-md mx-auto rounded-t-[24px] bg-[#0B111D] border-t border-[color:var(--mp-line-strong)] shadow-[0_-24px_60px_rgba(0,0,0,0.9)] translate-y-full max-h-[88dvh] flex flex-col overflow-hidden">
 
         {{-- Fixed Sheet Header --}}
