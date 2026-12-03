@@ -904,7 +904,8 @@ class GuestController extends Controller
         \App\Services\StatusProgressionService::runAutoProgression();
 
         $room = $this->resolveRoom($token);
-        $refNumber = $request->input('ref');
+        $rawRef = trim((string) $request->input('ref', ''));
+        $refNumber = $rawRef !== '' ? strtoupper($rawRef) : null;
         $request_  = null;
         $order     = null;
         $activeChatRequest = null;

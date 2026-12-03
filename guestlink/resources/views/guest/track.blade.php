@@ -90,7 +90,7 @@
     $chatMessages = (!empty($chatTarget) && !empty($chatTarget->messages)) ? $chatTarget->messages : collect([]);
     $totalHistoryCount = ($recentRequests ? $recentRequests->count() : 0) + ($recentOrders ? $recentOrders->count() : 0);
     $hasActiveItem = !empty($refNumber) && (!empty($request_) || !empty($order));
-    $defaultTrackTab = $hasActiveItem ? 'status' : ($totalHistoryCount > 0 ? 'history' : 'chat');
+    $defaultTrackTab = !empty($refNumber) ? 'status' : ($totalHistoryCount > 0 ? 'history' : 'status');
 @endphp
 <div class="mp-shell pb-28 antialiased">
 
@@ -614,13 +614,71 @@
                 @endif
 
             </div>
+            @else
+            <div class="mp-surface p-6 text-center space-y-3.5">
+                <div class="mx-auto w-12 h-12 rounded-2xl bg-[rgba(201,162,74,0.1)] border border-[rgba(201,162,74,0.28)] flex items-center justify-center text-[color:var(--mp-gold-bright)] text-lg">
+                    <i class="bi bi-search"></i>
+                </div>
+                <div class="space-y-1.5">
+                    <div class="font-serif font-semibold text-base text-[#F6F1E7]">Reference Not Found</div>
+                    <div>
+                        <span class="mp-confirm-ref inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-mono font-medium tracking-wider bg-[rgba(201,162,74,0.12)] border border-[rgba(201,162,74,0.28)] text-[color:var(--mp-gold-bright)]">
+                            #{{ $refNumber }}
+                        </span>
+                    </div>
+                    <p class="text-xs text-[#8C94A4] max-w-[260px] mx-auto leading-relaxed">
+                        We couldn't find an active order or request with that reference for Room {{ $room->room_number }}. It may have been cleared or belongs to another room.
+                    </p>
+                </div>
+                <div class="pt-1 flex flex-col gap-2">
+                    @if($totalHistoryCount > 0)
+                    <a href="{{ route('guest.track', $token) }}" class="mp-btn w-full !min-h-[42px] !py-2 !text-xs no-underline">
+                        <i class="bi bi-arrow-counterclockwise"></i>
+                        <span>View Latest Room Activity</span>
+                    </a>
+                    @else
+                    <a href="{{ route('guest.food', $token) }}" class="mp-btn w-full !min-h-[42px] !py-2 !text-xs no-underline">
+                        <i class="bi bi-cup-hot"></i>
+                        <span>Order In-Room Dining</span>
+                    </a>
+                    @endif
+                    <div class="grid grid-cols-2 gap-2">
+                        <a href="{{ route('guest.service', $token) }}" class="mp-btn-ghost !min-h-[38px] !px-3 !py-1.5 !text-xs no-underline">
+                            <i class="bi bi-bell"></i>
+                            <span>New Request</span>
+                        </a>
+                        <button type="button"
+                                onclick="const f=document.getElementById('refLookupForm'); const inp=document.getElementById('refSearchInput'); if(f){f.classList.remove('hidden');} if(inp){inp.focus(); inp.select();}"
+                                class="mp-btn-ghost !min-h-[38px] !px-3 !py-1.5 !text-xs cursor-pointer">
+                            <i class="bi bi-search"></i>
+                            <span>Try Another Ref</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
             @endif
 
         @else
-            <div class="mp-surface p-5 text-center space-y-2.5">
-                <span class="mp-icon mx-auto"><i class="bi bi-clock-history"></i></span>
-                <div class="font-serif font-semibold text-sm text-[#F6F1E7]">No Reference Selected</div>
-                <p class="text-xs text-[#8C94A4]">Enter a reference number above or pick an item from <button type="button" onclick="switchTrackTab('history')" class="text-[color:var(--mp-gold-bright)] underline">History</button>.</p>
+            <div class="mp-surface p-6 text-center space-y-3.5">
+                <div class="mx-auto w-12 h-12 rounded-2xl bg-[rgba(201,162,74,0.1)] border border-[rgba(201,162,74,0.28)] flex items-center justify-center text-[color:var(--mp-gold-bright)] text-lg">
+                    <i class="bi bi-clock-history"></i>
+                </div>
+                <div class="space-y-1">
+                    <div class="font-serif font-semibold text-base text-[#F6F1E7]">No Active Orders or Requests</div>
+                    <p class="text-xs text-[#8C94A4] max-w-[250px] mx-auto leading-relaxed">
+                        You don't have any active dining orders or service requests for Room {{ $room->room_number }} yet.
+                    </p>
+                </div>
+                <div class="pt-1 grid grid-cols-2 gap-2">
+                    <a href="{{ route('guest.food', $token) }}" class="mp-btn !min-h-[40px] !px-3 !py-2 !text-xs no-underline">
+                        <i class="bi bi-cup-hot"></i>
+                        <span>Order Dining</span>
+                    </a>
+                    <a href="{{ route('guest.service', $token) }}" class="mp-btn-ghost !min-h-[40px] !px-3 !py-2 !text-xs no-underline">
+                        <i class="bi bi-bell"></i>
+                        <span>New Request</span>
+                    </a>
+                </div>
             </div>
         @endif
 
