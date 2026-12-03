@@ -306,11 +306,15 @@
         }
 
         function copyToClipboard(text) {
-            navigator.clipboard.writeText(text).then(() => {
-                alert('Copied permanent link to clipboard!\n' + text);
-            }).catch(() => {
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(text).then(() => {
+                    alert('Copied permanent link to clipboard!\n' + text);
+                }).catch(() => {
+                    prompt('Copy link:', text);
+                });
+            } else {
                 prompt('Copy link:', text);
-            });
+            }
         }
     </script>
 </body>

@@ -427,7 +427,7 @@
          onclick="if(event.target === this) closeDishPreview()">
         <div id="dishPreviewCard"
              class="mp-dish-modal w-full max-w-[360px] rounded-[24px] bg-[#0B111D] border border-[rgba(201,162,74,0.34)] shadow-[0_28px_72px_rgba(0,0,0,0.88)] overflow-hidden transition-transform duration-200 scale-95">
-            <div class="relative bg-[#070B12]">
+            <div id="dishPreviewMedia" class="relative bg-[#070B12]">
                 <img id="dishPreviewImg" src="" alt="" class="w-full aspect-square max-h-[300px] object-cover block">
                 <span id="dishPreviewCategory"
                       class="mp-photo-badge absolute top-3 left-3 inline-flex items-center px-2.5 py-1 rounded-full bg-[#080C14]/80 backdrop-blur-md border border-[rgba(201,162,74,0.38)] text-[10.5px] font-semibold uppercase tracking-wider text-[#F4DC8B]">
@@ -516,13 +516,16 @@ function openDishPreview(id) {
     const price = document.getElementById('dishPreviewPrice');
     const desc  = document.getElementById('dishPreviewDesc');
 
+    const media = document.getElementById('dishPreviewMedia');
     if (img) {
         if (images[key]) {
             img.src = images[key];
             img.alt = names[key];
             img.classList.remove('hidden');
+            if (media) media.classList.remove('min-h-[56px]', 'border-b', 'border-white/10');
         } else {
             img.classList.add('hidden');
+            if (media) media.classList.add('min-h-[56px]', 'border-b', 'border-white/10');
         }
     }
     if (cat)   cat.textContent = categoryNames[key] || 'Times Square Menu';
@@ -776,6 +779,12 @@ function syncOrderPreferences() {
     if (schedPanel) {
         schedPanel.classList.toggle('hidden', !isScheduled);
     }
+    if (schedTimeInput) {
+        schedTimeInput.disabled = !isScheduled;
+    }
+    document.querySelectorAll('input[name="schedule_date"]').forEach(el => {
+        el.disabled = !isScheduled;
+    });
     if (schedNote && isScheduled) {
         schedNote.innerHTML = `<i class="bi bi-clock-history mr-1"></i>Kitchen will prepare this fresh for <strong>${schedDay} at ${schedTimePretty}</strong>. Planning both Lunch &amp; Dinner? Submit each meal separately.`;
     }

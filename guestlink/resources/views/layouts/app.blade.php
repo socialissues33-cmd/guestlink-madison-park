@@ -1721,7 +1721,7 @@ function prependRequestTableRow(req) {
                 ${escapeHtml(prioLabel)}
             </span>
         </td>
-        <td>
+        <td class="d-none d-xxl-table-cell">
             <span class="ai-badge" title="AI Assessed">
                 <i class="bi bi-stars me-1"></i>Pending
             </span>
@@ -1729,7 +1729,7 @@ function prependRequestTableRow(req) {
         <td style="font-size:0.78rem; color:#8899AA;">
             ${escapeHtml(req.department)}
         </td>
-        <td style="font-size:0.75rem; color:#8899AA; white-space:nowrap;">
+        <td class="d-none d-xxl-table-cell" style="font-size:0.75rem; color:#8899AA; white-space:nowrap;">
             ${escapeHtml(req.created_at_human)}
         </td>
         <td style="text-align:right;" onclick="event.stopPropagation();">
@@ -2310,7 +2310,7 @@ function pollStaffNotifications(isManual = false) {
         if (data.new_requests && data.new_requests.length > 0) {
             let hasUrgent = false;
             data.new_requests.forEach(req => {
-                if (req.priority === 'Urgent') hasUrgent = true;
+                if (String(req.priority || '').toLowerCase() === 'urgent') hasUrgent = true;
                 showNotificationToast(req);
                 prependRequestTableRow(req);
                 prependDashboardStreamRow(req);
@@ -2360,6 +2360,7 @@ function pollStaffNotifications(isManual = false) {
                 // Update row in requestsTable (on /requests)
                 const row = document.querySelector(`#requestsTable tr[data-ref="${req.reference_number}"]`);
                 if (row) {
+                    row.setAttribute('data-status', String(req.status || '').toLowerCase());
                     const statusBadge = row.querySelector('.badge[class*="bg-"]');
                     if (statusBadge && statusBadge.textContent.trim().toLowerCase() !== req.status.replace('_', ' ').toLowerCase()) {
                         statusBadge.textContent = req.status.replace('_', ' ');

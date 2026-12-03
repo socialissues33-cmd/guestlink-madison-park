@@ -23,10 +23,10 @@ class QrUrlService
             }
         }
 
-        $wifiSsid = $saved['ssid'] ?? env('HOTEL_WIFI_SSID', 'MadisonPark_Guest');
+        $wifiSsid = $saved['ssid'] ?? config('services.guestlink.wifi_ssid', 'MadisonPark_Guest');
         $wifiPassword = array_key_exists('password', $saved)
             ? (string) $saved['password']
-            : (string) env('HOTEL_WIFI_PASSWORD', 'luxurywelcome');
+            : (string) config('services.guestlink.wifi_password', 'luxurywelcome');
         $rawMode = $saved['qr_mode'] ?? 'local';
         $qrMode = in_array($rawMode, ['local', 'public'], true) ? $rawMode : 'local';
         $customLanIp = trim((string) ($saved['custom_lan_ip'] ?? ''));
@@ -111,7 +111,7 @@ class QrUrlService
             $tunnelHost = $currentHost;
             $hasTunnel = true;
         } else {
-            $configuredTunnel = env('CLOUDFLARE_TUNNEL_URL');
+            $configuredTunnel = config('services.guestlink.cloudflare_tunnel_url', '');
 
             // Auto-detect live Cloudflare URL from possible log paths
             $tunnelLogCandidates = [
@@ -146,7 +146,7 @@ class QrUrlService
         $wifiData = self::getWifiConfig();
 
         // Determine Local Wi-Fi / Hotspot IP (prefer customLanIp or real Wi-Fi/Hotspot subnet over VirtualBox 192.168.56.1 or loopback)
-        $lanHost = !empty($wifiData['customLanIp']) ? $wifiData['customLanIp'] : env('LOCAL_LAN_IP');
+        $lanHost = !empty($wifiData['customLanIp']) ? $wifiData['customLanIp'] : config('services.guestlink.local_lan_ip', '');
         if (empty($lanHost)) {
             $reqHost = request()->getHost();
             if ($reqHost && !in_array($reqHost, ['localhost', '127.0.0.1']) && !str_ends_with($reqHost, '.trycloudflare.com')) {
@@ -170,11 +170,13 @@ class QrUrlService
         $port = request()->getPort();
         $portSuffix = ($port && !in_array($port, [80, 443])) ? ":{$port}" : ':8000';
 
-        $localUrl = "http://{$lanHost}{$portSuffix}/guest/{$room->qr_token}";
-        $publicUrl = $tunnelHost ? "{$tunnelHost}/guest/{$room->qr_token}" : $localUrl;
+        $publicUrl = $tunnelHost ? "{$tunnelHost}/guest/{$room->qr_token}" : "http://{$lanHost}{$portSuffix}/guest/{$room->qr_token}";
+        $localUrl = ($isCloudDomain && empty($wifiData['customLanIp']))
+            ? $publicUrl
+            : "http://{$lanHost}{$portSuffix}/guest/{$room->qr_token}";
         $cloudBase = $isCloudDomain
             ? $currentHost
-            : rtrim((string) env('APP_CLOUD_URL', 'https://guestlink-madison-park.onrender.com'), '/');
+            : rtrim((string) config('services.guestlink.cloud_url', 'https://guestlink-madison-park.onrender.com'), '/');
         $cloudUrl = "{$cloudBase}/guest/{$room->qr_token}";
 
         $publicQr = Cache::remember('qr_svg_pub_' . md5($publicUrl), 3600, function () use ($publicUrl) {

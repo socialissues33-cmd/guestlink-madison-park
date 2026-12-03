@@ -40,4 +40,13 @@ return [
         'model' => env('GEMINI_MODEL', 'gemini-3.5-flash'),
     ],
 
+    'guestlink' => [
+        'stage_duration_minutes' => (int) env('HOTEL_STAGE_DURATION_MINUTES', 30),
+        'wifi_ssid'              => env('HOTEL_WIFI_SSID', 'MadisonPark_Guest'),
+        'wifi_password'          => env('HOTEL_WIFI_PASSWORD', 'luxurywelcome'),
+        'cloudflare_tunnel_url'  => env('CLOUDFLARE_TUNNEL_URL', ''),
+        'local_lan_ip'           => env('LOCAL_LAN_IP', ''),
+        'cloud_url'              => env('APP_CLOUD_URL', 'https://guestlink-madison-park.onrender.com'),
+    ],
+
 ];

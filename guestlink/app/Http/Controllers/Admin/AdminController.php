@@ -488,7 +488,8 @@ class AdminController extends Controller
         $cards = $selectedRooms->map(fn(Room $r) => \App\Services\QrUrlService::resolveRoomUrls($r));
         $wifiConfig = \App\Services\QrUrlService::getWifiConfig();
         $allRooms = Room::where('is_active', true)->orderBy('floor')->orderBy('room_number')->get();
-        $activeMode = $request->query('mode', $wifiConfig['qrMode'] ?? 'local');
+        $defaultSheetMode = $cards->first()['preferredMode'] ?? ($wifiConfig['qrMode'] ?? 'local');
+        $activeMode = $request->query('mode', $defaultSheetMode);
 
         return view('admin.qr-defense-sheet', array_merge([
             'cards'      => $cards,
@@ -713,11 +714,34 @@ class AdminController extends Controller
     }
 
     // ── Reports ────────────────────────────────────────────────────────────
+    private function resolveReportDateRange(Request $request): array
+    {
+        $defaultFrom = now()->startOfMonth()->toDateString();
+        $defaultTo   = now()->toDateString();
+
+        $rawFrom = $request->filled('date_from') ? trim((string) $request->input('date_from')) : $defaultFrom;
+        $rawTo   = $request->filled('date_to') ? trim((string) $request->input('date_to')) : $defaultTo;
+
+        try {
+            $dateFrom = \Carbon\Carbon::parse($rawFrom)->toDateString();
+        } catch (\Throwable $e) {
+            $dateFrom = $defaultFrom;
+        }
+        try {
+            $dateTo = \Carbon\Carbon::parse($rawTo)->toDateString();
+        } catch (\Throwable $e) {
+            $dateTo = $defaultTo;
+        }
+        if ($dateFrom > $dateTo) {
+            [$dateFrom, $dateTo] = [$dateTo, $dateFrom];
+        }
+
+        return [$dateFrom, $dateTo, [$dateFrom . ' 00:00:00', $dateTo . ' 23:59:59']];
+    }
+
     public function reports(Request $request)
     {
-        $dateFrom = $request->input('date_from', now()->startOfMonth()->toDateString());
-        $dateTo   = $request->input('date_to', now()->toDateString());
-        $range    = [$dateFrom . ' 00:00:00', $dateTo . ' 23:59:59'];
+        [$dateFrom, $dateTo, $range] = $this->resolveReportDateRange($request);
 
         $requestStats = ServiceRequest::whereBetween('created_at', $range)
             ->selectRaw("status, count(*) as count")
@@ -798,9 +822,7 @@ class AdminController extends Controller
 
     public function exportReports(Request $request)
     {
-        $dateFrom = $request->input('date_from', now()->startOfMonth()->toDateString());
-        $dateTo   = $request->input('date_to', now()->toDateString());
-        $range    = [$dateFrom . ' 00:00:00', $dateTo . ' 23:59:59'];
+        [$dateFrom, $dateTo, $range] = $this->resolveReportDateRange($request);
 
         $requests = ServiceRequest::with(['room', 'assignedTo', 'aiTriage'])
             ->whereBetween('created_at', $range)

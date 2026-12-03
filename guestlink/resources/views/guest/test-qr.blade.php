@@ -487,7 +487,7 @@
 
         <div class="url-box">
             <span>SSID: <strong>{{ $wifiSsid }}</strong> &middot; Password: <strong>{{ $wifiPassword ?: 'Open (No Password)' }}</strong></span>
-            <button type="button" class="btn btn-sm btn-outline-light py-0 px-2" style="font-size:0.7rem; white-space:nowrap;" onclick="copyUrl('{{ $wifiPassword }}')">
+            <button type="button" class="btn btn-sm btn-outline-light py-0 px-2" style="font-size:0.7rem; white-space:nowrap;" data-copy="{{ $wifiPassword }}" onclick="copyUrl(this.dataset.copy)">
                 <i class="bi bi-copy me-1"></i> Copy Pass
             </button>
         </div>

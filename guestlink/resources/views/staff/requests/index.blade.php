@@ -377,6 +377,7 @@
                         : ($isHighRow ? 'background:rgba(245,158,11,0.03);' : '');
                 @endphp
                 <tr class="clickable-request-row"
+                    data-ref="{{ $req->reference_number }}"
                     data-department="{{ strtolower($req->department ?? 'engineering') }}"
                     data-type="{{ strtolower($req->type ?? '') }}"
                     data-is-event="{{ $isEventRow ? '1' : '0' }}"

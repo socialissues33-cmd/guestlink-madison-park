@@ -186,11 +186,12 @@ class DashboardController extends Controller
         $latestReqId     = $canSeeRequests ? (ServiceRequest::max('id') ?? 0) : 0;
         $latestOrdId     = $canSeeOrders ? (FoodOrder::max('id') ?? 0) : 0;
         $latestMsgId     = $canSeeGuestChat ? (\App\Models\TicketMessage::max('id') ?? 0) : 0;
+        $unreadMsgCount  = $canSeeGuestChat ? \App\Models\TicketMessage::where('sender_type', 'guest')->where('is_read', false)->count() : 0;
         $latestReqUpdate = $canSeeRequests ? (ServiceRequest::max('updated_at') ?? '') : '';
         $latestOrdUpdate = $canSeeOrders ? (FoodOrder::max('updated_at') ?? '') : '';
 
         $roleScopeKey = $isRestaurantOnly ? 'kds' : ($isMaintOnly ? 'maint' : ($isHousekeepingOnly ? 'hk' : 'fo'));
-        $currentSignature = "{$roleScopeKey}_{$latestReqId}_{$latestOrdId}_{$latestMsgId}_{$latestReqUpdate}_{$latestOrdUpdate}";
+        $currentSignature = "{$roleScopeKey}_{$latestReqId}_{$latestOrdId}_{$latestMsgId}_{$unreadMsgCount}_{$latestReqUpdate}_{$latestOrdUpdate}";
 
         // Fast delta check: if nothing changed in database, return 200 with changed=false in ~1ms
         if (!$isInitial && $lastCheck && $lastCheck === $currentSignature && $lastRequestId >= $latestReqId && $lastOrderId >= $latestOrdId) {
@@ -338,8 +339,21 @@ class DashboardController extends Controller
                 });
         }
 
-        // Current real-time system counts & 24h rolling stats — ONE aggregated query (SUM(CASE WHEN ...) per table).
+        // Current real-time system counts & 24h rolling stats — ONE role-scoped aggregated query (SUM(CASE WHEN ...) per table).
         $since = now()->subHours(24)->toDateTimeString();
+        $srWhere = '1=1';
+        $srBindings = [$since, $since, $since, $since, $since];
+        if ($isMaintOnly && $user) {
+            $srWhere = "(type = 'maintenance' OR LOWER(COALESCE(department, '')) IN ('maintenance', 'engineering') OR assigned_to = ?)";
+            $srBindings[] = $user->id;
+        } elseif ($isHousekeepingOnly && $user) {
+            $srWhere = "(LOWER(COALESCE(department, '')) = 'housekeeping' OR assigned_to = ?)";
+            $srBindings[] = $user->id;
+        } elseif (!$canSeeRequests) {
+            $srWhere = '1=0';
+        }
+        $srBindings[] = $since;
+
         $row = DB::selectOne("
             SELECT
                 sr.pending_requests, sr.urgent_requests, sr.maint_active,
@@ -356,28 +370,28 @@ class DashboardController extends Controller
                     COALESCE(SUM(CASE WHEN updated_at >= ? AND status = 'resolved' THEN 1 ELSE 0 END), 0) AS resolved_today_24h,
                     COALESCE(SUM(CASE WHEN created_at >= ? AND LOWER(priority) = 'urgent' AND status NOT IN ('resolved','closed') THEN 1 ELSE 0 END), 0) AS urgent_requests_24h,
                     COALESCE(SUM(CASE WHEN created_at >= ? THEN 1 ELSE 0 END), 0) AS total_requests_24h
-                 FROM service_requests) sr,
+                 FROM service_requests WHERE {$srWhere}) sr,
                 (SELECT COALESCE(SUM(CASE WHEN status IN ('pending','confirmed','preparing') THEN 1 ELSE 0 END), 0) AS pending_orders
                  FROM food_orders) fo,
                 (SELECT COALESCE(SUM(CASE WHEN created_at >= ? THEN 1 ELSE 0 END), 0) AS ai_triaged_24h
                  FROM ai_triage_results) ai,
                 (SELECT COALESCE(SUM(CASE WHEN sender_type = 'guest' AND is_read = 0 THEN 1 ELSE 0 END), 0) AS unread_guest_messages
                  FROM ticket_messages) tm
-        ", array_fill(0, 6, $since));
+        ", $srBindings);
 
         $counts = [
-            'pending_requests'          => (int) $row->pending_requests,
-            'urgent_requests'           => (int) $row->urgent_requests,
-            'pending_orders'            => (int) $row->pending_orders,
-            'maint_active'              => (int) $row->maint_active,
-            'unread_guest_messages'     => (int) $row->unread_guest_messages,
+            'pending_requests'          => $canSeeRequests ? (int) $row->pending_requests : 0,
+            'urgent_requests'           => $canSeeRequests ? (int) $row->urgent_requests : 0,
+            'pending_orders'            => $canSeeOrders ? (int) $row->pending_orders : 0,
+            'maint_active'              => $canSeeRequests ? (int) $row->maint_active : 0,
+            'unread_guest_messages'     => $canSeeGuestChat ? (int) $row->unread_guest_messages : 0,
             // 24-hour dashboard live stats
-            'pending_requests_24h'      => (int) $row->pending_requests_24h,
-            'in_progress_requests_24h'  => (int) $row->in_progress_requests_24h,
-            'resolved_today_24h'        => (int) $row->resolved_today_24h,
-            'urgent_requests_24h'       => (int) $row->urgent_requests_24h,
-            'ai_triaged_24h'            => (int) $row->ai_triaged_24h,
-            'total_requests_24h'        => (int) $row->total_requests_24h,
+            'pending_requests_24h'      => $canSeeRequests ? (int) $row->pending_requests_24h : 0,
+            'in_progress_requests_24h'  => $canSeeRequests ? (int) $row->in_progress_requests_24h : 0,
+            'resolved_today_24h'        => $canSeeRequests ? (int) $row->resolved_today_24h : 0,
+            'urgent_requests_24h'       => $canSeeRequests ? (int) $row->urgent_requests_24h : 0,
+            'ai_triaged_24h'            => $canSeeGuestChat ? (int) $row->ai_triaged_24h : 0,
+            'total_requests_24h'        => $canSeeRequests ? (int) $row->total_requests_24h : 0,
         ];
 
         $latestReqId = ServiceRequest::max('id') ?? 0;

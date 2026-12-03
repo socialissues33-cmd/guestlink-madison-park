@@ -161,8 +161,12 @@ class RequestController extends Controller
         $serviceRequest->refresh();
         $serviceRequest->load(['room', 'category', 'assignedTo', 'aiTriage.reviewedBy', 'statusLogs.changedBy', 'messages.user']);
         
-        // Mark guest messages as read when staff views the ticket
-        $serviceRequest->messages()->where('sender_type', 'guest')->where('is_read', false)->update(['is_read' => true]);
+        // Mark guest messages as read ONLY for Front Office / Admin / Owner (so Maintenance/Housekeeping never clear FO unread alerts)
+        $viewer = auth()->user();
+        $canManageGuestChat = !$viewer || !$viewer->roles()->exists() || $viewer->hasAnyRole(['admin', 'owner', 'front_desk']);
+        if ($canManageGuestChat) {
+            $serviceRequest->messages()->where('sender_type', 'guest')->where('is_read', false)->update(['is_read' => true]);
+        }
 
         try {
             $maintenanceStaff = User::role(['maintenance', 'maintenance_supervisor'])->where('is_active', true)->get();
@@ -319,11 +323,16 @@ class RequestController extends Controller
         return back()->with('success', 'Technician feedback logged to Front Office timeline and synced with Guest Tracker.');
     }
 
-    public function reviewAi(Request $request, ServiceRequest $serviceRequest)
+    private function canManageFrontOfficeChatAndAi(): bool
     {
         $user = auth()->user();
-        if ($user && $user->roles()->exists() && $user->hasRole('restaurant') && !$user->hasAnyRole(['admin', 'owner', 'front_desk', 'maintenance', 'maintenance_supervisor', 'housekeeping'])) {
-            abort(403, 'Role Access Restricted: Restaurant personnel are not authorized to override AI Triage.');
+        return !$user || !$user->roles()->exists() || $user->hasAnyRole(['admin', 'owner', 'front_desk']);
+    }
+
+    public function reviewAi(Request $request, ServiceRequest $serviceRequest)
+    {
+        if (!$this->canManageFrontOfficeChatAndAi()) {
+            abort(403, 'Role Access Restricted: Only Front Desk, Owner, and Admin personnel are authorized to review AI Triage.');
         }
 
         if ($serviceRequest->status === 'closed') {
@@ -424,8 +433,8 @@ class RequestController extends Controller
      */
     public function getMessages(Request $request, ServiceRequest $serviceRequest)
     {
-        if ($this->isRestaurantOnly()) {
-            abort(403, 'Role Access Restricted: Restaurant personnel are only authorized for Kitchen & Dining modules.');
+        if (!$this->canManageFrontOfficeChatAndAi()) {
+            abort(403, 'Role Access Restricted: Live Guest Chat is restricted to Front Office personnel.');
         }
 
         // Mark unread guest messages as read
@@ -469,8 +478,8 @@ class RequestController extends Controller
      */
     public function sendMessage(Request $request, ServiceRequest $serviceRequest)
     {
-        if ($this->isRestaurantOnly()) {
-            abort(403, 'Role Access Restricted: Restaurant personnel are only authorized for Kitchen & Dining modules.');
+        if (!$this->canManageFrontOfficeChatAndAi()) {
+            abort(403, 'Role Access Restricted: Live Guest Chat is restricted to Front Office personnel.');
         }
 
         if ($serviceRequest->status === 'closed') {
@@ -615,7 +624,7 @@ class RequestController extends Controller
      */
     public function toggleAutoReplyBot(Request $request, ServiceRequest $serviceRequest)
     {
-        if ($this->isRestaurantOnly()) {
+        if (!$this->canManageFrontOfficeChatAndAi()) {
             abort(403, 'Role Access Restricted.');
         }
 
@@ -644,7 +653,7 @@ class RequestController extends Controller
      */
     public function deleteConversation(Request $request, ServiceRequest $serviceRequest)
     {
-        if ($this->isRestaurantOnly()) {
+        if (!$this->canManageFrontOfficeChatAndAi()) {
             abort(403, 'Role Access Restricted.');
         }
 

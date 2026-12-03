@@ -76,4 +76,7 @@
     </footer>
 
 </div>
+@push('scripts')
+<script>window.disableLayoutPolling = true;</script>
+@endpush
 @endsection

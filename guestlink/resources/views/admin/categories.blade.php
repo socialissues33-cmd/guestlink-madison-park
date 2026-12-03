@@ -94,7 +94,7 @@
                             </form>
 
                             {{-- Delete Category --}}
-                            <form method="POST" action="{{ route('admin.categories.destroy', $cat) }}" class="d-inline" onsubmit="return confirm('Permanently delete category \'{{ $cat->name }}\'?')">
+                            <form method="POST" action="{{ route('admin.categories.destroy', $cat) }}" class="d-inline" data-confirm="Permanently delete category '{{ $cat->name }}'?" onsubmit="return confirm(this.dataset.confirm)">
                                 @csrf
                                 @method('DELETE')
                                 <button type="submit" class="btn-ghost px-2 py-1" style="font-size:0.72rem; color:#f87171; border-color:rgba(248,113,113,0.3);" title="Delete Category">

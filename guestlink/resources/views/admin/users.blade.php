@@ -96,7 +96,7 @@
                             </form>
 
                             {{-- Delete User (Cannot delete self or only admin) --}}
-                            <form method="POST" action="{{ route('admin.users.destroy', $user) }}" class="d-inline" onsubmit="return confirm('Permanently delete staff user \'{{ $user->name }}\'? This action cannot be reversed.')">
+                            <form method="POST" action="{{ route('admin.users.destroy', $user) }}" class="d-inline" data-confirm="Permanently delete staff user '{{ $user->name }}'? This action cannot be reversed." onsubmit="return confirm(this.dataset.confirm)">
                                 @csrf
                                 @method('DELETE')
                                 <button type="submit" class="btn-ghost px-2 py-1" style="font-size:0.72rem; color:#f87171; border-color:rgba(248,113,113,0.3);" title="Delete Staff User">

@@ -54,5 +54,9 @@ fi
 php artisan config:cache
 php artisan route:cache
 
+# Ensure Apache (www-data) owns SQLite WAL/SHM, logs, and cache files created during root boot
+chown -R www-data:www-data "$DB_DIR" "${APP_DIR}/storage" "${APP_DIR}/bootstrap/cache" "${APP_DIR}/public/uploads" 2>/dev/null || true
+chmod -R 775 "$DB_DIR" "${APP_DIR}/storage" "${APP_DIR}/bootstrap/cache" "${APP_DIR}/public/uploads" 2>/dev/null || true
+
 echo "[GuestLink] Ready. Starting Apache2 on 0.0.0.0:${PORT}..."
 exec apache2-foreground

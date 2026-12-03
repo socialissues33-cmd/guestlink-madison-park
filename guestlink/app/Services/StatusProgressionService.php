@@ -107,7 +107,7 @@ class StatusProgressionService
      */
     public static function runAutoProgression(bool $force = false, ?int $durationMinutes = null): array
     {
-        $minutes = $durationMinutes ?? (int) env('HOTEL_STAGE_DURATION_MINUTES', self::STANDARD_STAGE_MINUTES);
+        $minutes = $durationMinutes ?? (int) config('services.guestlink.stage_duration_minutes', self::STANDARD_STAGE_MINUTES);
         if ($minutes < 1) {
             $minutes = self::STANDARD_STAGE_MINUTES;
         }

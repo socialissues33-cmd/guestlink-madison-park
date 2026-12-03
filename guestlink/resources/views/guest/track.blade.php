@@ -1088,7 +1088,7 @@ function pollGuestStatus() {
 
                 const bar = document.getElementById('liveRequestProgressBar');
                 if (bar) {
-                    bar.style.width = `calc((100% - 2.5rem) * ${(item.progress_pct || 0) / 100})`;
+                    bar.style.width = `calc(75% * ${(item.progress_pct || 0) / 100})`;
                 }
 
                 const statusSteps = ['pending', 'assigned', 'in_progress', 'resolved'];
@@ -1126,7 +1126,7 @@ function pollGuestStatus() {
 
                 const bar = document.getElementById('liveOrderProgressBar');
                 if (bar) {
-                    bar.style.width = `calc((100% - 2rem) * ${(item.progress_pct || 0) / 100})`;
+                    bar.style.width = `calc(80% * ${(item.progress_pct || 0) / 100})`;
                 }
 
                 const orderSteps = ['pending', 'confirmed', 'preparing', 'ready', 'delivered'];
@@ -1248,12 +1248,6 @@ function insertGuestPrompt(txt) {
 function scrollChatToBottom() {
     const thread = document.getElementById('guestChatThread');
     if (thread) thread.scrollTop = thread.scrollHeight;
-}
-
-function escapeHtml(text) {
-    const div = document.createElement('div');
-    div.textContent = text || '';
-    return div.innerHTML;
 }
 
 function appendMessageToGuestThread(msg, isSelf = false) {

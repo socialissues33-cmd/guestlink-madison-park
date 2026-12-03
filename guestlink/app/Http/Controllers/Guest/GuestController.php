@@ -408,54 +408,58 @@ class GuestController extends Controller
                     $resolvedCategoryId = $arranged->id;
                 }
 
-                $serviceRequest = ServiceRequest::create([
-                    'room_id'        => $room->id,
-                    'type'           => 'maintenance',
-                    'guest_name'     => $validated['guest_name'] ?? 'Guest',
-                    'category_id'    => $resolvedCategoryId,
-                    'description'    => $userDesc,
-                    'photo_path'     => $photoPath,
-                    'priority'       => $suggestedPriority,
-                    'department'     => $suggestedDept,
-                    'status'         => 'pending',
-                    'auto_reply_bot' => \App\Models\User::isBotAutoReplyDefaultEnabled(),
-                ]);
-
-                // Record initial pending status log for complete audit trail (HR-2)
-                $serviceRequest->statusLogs()->create([
-                    'from_status' => null,
-                    'to_status'   => 'pending',
-                    'notes'       => 'Maintenance request submitted by guest.',
-                    'changed_by'  => null,
-                ]);
-
-                // Store AI Triage Result
-                $serviceRequest->aiTriage()->create([
-                    'suggested_category'   => $suggestedCategory,
-                    'suggested_priority'   => $suggestedPriority,
-                    'suggested_department' => $suggestedDept,
-                    'reason'               => $suggestedReason,
-                    'status'               => 'pending',
-                ]);
-
-                // Post initial AI Concierge greeting in the ticket live chat
-                try {
-                    \App\Models\TicketMessage::create([
-                        'service_request_id' => $serviceRequest->id,
-                        'sender_type'        => 'staff',
-                        'sender_name'        => 'Madi AI (Auto-Reply)',
-                        'message'            => $gemini->fallbackStaffReply($serviceRequest),
-                        'is_read'            => true,
+                $serviceRequest = DB::transaction(function () use ($room, $validated, $resolvedCategoryId, $userDesc, $photoPath, $suggestedPriority, $suggestedDept, $suggestedCategory, $suggestedReason, $gemini) {
+                    $sr = ServiceRequest::create([
+                        'room_id'        => $room->id,
+                        'type'           => 'maintenance',
+                        'guest_name'     => $validated['guest_name'] ?? 'Guest',
+                        'category_id'    => $resolvedCategoryId,
+                        'description'    => $userDesc,
+                        'photo_path'     => $photoPath,
+                        'priority'       => $suggestedPriority,
+                        'department'     => $suggestedDept,
+                        'status'         => 'pending',
+                        'auto_reply_bot' => \App\Models\User::isBotAutoReplyDefaultEnabled(),
                     ]);
-                } catch (\Throwable $chatEx) {
-                    Log::warning("Initial AI greeting failed: " . $chatEx->getMessage());
-                }
+
+                    // Record initial pending status log for complete audit trail (HR-2)
+                    $sr->statusLogs()->create([
+                        'from_status' => null,
+                        'to_status'   => 'pending',
+                        'notes'       => 'Maintenance request submitted by guest.',
+                        'changed_by'  => null,
+                    ]);
+
+                    // Store AI Triage Result
+                    $sr->aiTriage()->create([
+                        'suggested_category'   => $suggestedCategory,
+                        'suggested_priority'   => $suggestedPriority,
+                        'suggested_department' => $suggestedDept,
+                        'reason'               => $suggestedReason,
+                        'status'               => 'pending',
+                    ]);
+
+                    // Post initial AI Concierge greeting in the ticket live chat
+                    try {
+                        \App\Models\TicketMessage::create([
+                            'service_request_id' => $sr->id,
+                            'sender_type'        => 'staff',
+                            'sender_name'        => 'Madi AI (Auto-Reply)',
+                            'message'            => $gemini->fallbackStaffReply($sr),
+                            'is_read'            => true,
+                        ]);
+                    } catch (\Throwable $chatEx) {
+                        Log::warning("Initial AI greeting failed: " . $chatEx->getMessage());
+                    }
+
+                    return $sr;
+                });
 
                 return redirect()->route('guest.track', ['token' => $token, 'ref' => $serviceRequest->reference_number])
                     ->with('success', "Maintenance request submitted! Reference: {$serviceRequest->reference_number}");
             } catch (\Throwable $e) {
                 Log::error("Failed to store maintenance request: " . $e->getMessage(), ['exception' => $e]);
-                // Failover to mock ticket
+                return back()->withInput()->with('error', 'Unable to submit your maintenance request right now. Please try again or contact Front Desk.');
             }
         }
 
@@ -613,7 +617,7 @@ class GuestController extends Controller
             'payment_method'   => 'nullable|in:pay_on_arrival,charge_to_room',
             'schedule_mode'    => 'nullable|in:asap,scheduled',
             'schedule_date'    => 'nullable|in:today,tomorrow',
-            'schedule_time'    => 'nullable|date_format:H:i',
+            'schedule_time'    => 'nullable|string|max:10',
             'notes'            => 'nullable|string|max:500',
             'items'            => 'required|array|min:1',
             'items.*.id'       => $isLive
@@ -632,7 +636,14 @@ class GuestController extends Controller
             $schedDate = ($validated['schedule_date'] ?? 'today') === 'tomorrow'
                 ? now()->addDay()->toDateString()
                 : now()->toDateString();
-            $schedTime = $validated['schedule_time'] ?? '12:00';
+            $rawTime = trim((string) ($validated['schedule_time'] ?? ''));
+            if (!preg_match('/^(\d{2}:\d{2})(?::\d{2})?$/', $rawTime, $tm)) {
+                $msg = 'Please choose a valid meal time (6:00 AM – 11:00 PM) for your scheduled order.';
+                return $request->expectsJson()
+                    ? response()->json(['success' => false, 'error' => $msg, 'message' => $msg], 422)
+                    : back()->withInput()->with('error', $msg);
+            }
+            $schedTime = $tm[1];
             $parsed    = \Carbon\Carbon::createFromFormat('Y-m-d H:i', "{$schedDate} {$schedTime}");
 
             $hourFloat = $parsed->hour + ($parsed->minute / 60);
@@ -715,7 +726,10 @@ class GuestController extends Controller
                     ->with('success', "Food order placed ({$order->dining_mode_label} · {$order->payment_method_label}{$schedMsg})! Reference: {$order->reference_number}");
             } catch (\Throwable $e) {
                 Log::error('Failed to store food order: ' . $e->getMessage(), ['exception' => $e]);
-                // Failover to mock order flow
+                $errMsg = 'Unable to place your food order right now. Please try again or contact Front Desk.';
+                return $request->expectsJson()
+                    ? response()->json(['success' => false, 'error' => $errMsg, 'message' => $errMsg], 500)
+                    : back()->withInput()->with('error', $errMsg);
             }
         }
 
@@ -983,11 +997,13 @@ class GuestController extends Controller
                         $request_ = ServiceRequest::with(['room', 'category', 'statusLogs', 'aiTriage', 'messages'])
                             ->where('reference_number', $refNumber)
                             ->where('room_id', $room->id)
+                            ->when($stayStart, fn($q) => $q->where('created_at', '>=', $stayStart))
                             ->first();
                     } elseif (str_starts_with($refNumber, 'ORD-')) {
                         $order = FoodOrder::with(['orderItems.foodItem', 'statusLogs'])
                             ->where('reference_number', $refNumber)
                             ->where('room_id', $room->id)
+                            ->when($stayStart, fn($q) => $q->where('created_at', '>=', $stayStart))
                             ->first();
                     }
                 }
@@ -1140,7 +1156,7 @@ class GuestController extends Controller
     public function pollGuestStatus(Request $request, string $token)
     {
         $room = $this->resolveRoom($token);
-        $ref  = trim((string)$request->query('ref', ''));
+        $ref  = strtoupper(trim((string) $request->query('ref', '')));
 
         $trackedData = null;
 
@@ -1163,6 +1179,7 @@ class GuestController extends Controller
                 if (str_starts_with($ref, 'REQ-')) {
                     $reqMeta = ServiceRequest::where('reference_number', $ref)
                         ->where('room_id', $room->id)
+                        ->when($stayStart, fn($q) => $q->where('created_at', '>=', $stayStart))
                         ->select('id', 'status', 'updated_at')
                         ->first();
                     if ($reqMeta) {
@@ -1173,6 +1190,7 @@ class GuestController extends Controller
                 } elseif (str_starts_with($ref, 'ORD-')) {
                     $ordMeta = FoodOrder::where('reference_number', $ref)
                         ->where('room_id', $room->id)
+                        ->when($stayStart, fn($q) => $q->where('created_at', '>=', $stayStart))
                         ->select('id', 'status', 'updated_at')
                         ->first();
                     if ($ordMeta) {
@@ -1192,12 +1210,13 @@ class GuestController extends Controller
                 ]);
             }
 
-            // If tracking a specific ticket or food order (strictly scoped to this room!)
+            // If tracking a specific ticket or food order (strictly scoped to this room & stay!)
             if (!empty($ref)) {
                 if (str_starts_with($ref, 'REQ-')) {
                     $reqObj = ServiceRequest::with(['statusLogs', 'messages'])
                         ->where('reference_number', $ref)
                         ->where('room_id', $room->id)
+                        ->when($stayStart, fn($q) => $q->where('created_at', '>=', $stayStart))
                         ->first();
 
                     if ($reqObj) {
@@ -1208,7 +1227,7 @@ class GuestController extends Controller
                         }
                         $pct = ($stepIdx / 3) * 100;
 
-                        $latestLog = $reqObj->statusLogs->sortByDesc('created_at')->first();
+                        $latestLog = $reqObj->statusLogs->sortByDesc('id')->first();
 
                         $messagesList = $reqObj->messages->map(fn($m) => [
                             'id'             => $m->id,
@@ -1241,6 +1260,7 @@ class GuestController extends Controller
                     $ordObj = FoodOrder::with(['statusLogs'])
                         ->where('reference_number', $ref)
                         ->where('room_id', $room->id)
+                        ->when($stayStart, fn($q) => $q->where('created_at', '>=', $stayStart))
                         ->first();
 
                     if ($ordObj) {
@@ -1251,7 +1271,7 @@ class GuestController extends Controller
                         }
                         $pct = ($stepIdx >= 0) ? ($stepIdx / (count($orderSteps) - 1)) * 100 : 0;
 
-                        $latestLog = $ordObj->statusLogs->sortByDesc('created_at')->first();
+                        $latestLog = $ordObj->statusLogs->sortByDesc('id')->first();
 
                         $trackedData = [
                             'type'             => 'order',
@@ -2151,8 +2171,9 @@ class GuestController extends Controller
             return back()->with('error', 'Unable to cancel order in demo mode.');
         }
 
-        $order = FoodOrder::where('reference_number', $ref)
+        $order = FoodOrder::where('reference_number', strtoupper(trim($ref)))
             ->where('room_id', $room->id)
+            ->when($room->checked_in_at, fn($q) => $q->where('created_at', '>=', $room->checked_in_at))
             ->first();
 
         if (!$order) {
@@ -2188,8 +2209,9 @@ class GuestController extends Controller
             return back()->with('error', 'Unable to confirm delivery in demo mode.');
         }
 
-        $order = FoodOrder::where('reference_number', $ref)
+        $order = FoodOrder::where('reference_number', strtoupper(trim($ref)))
             ->where('room_id', $room->id)
+            ->when($room->checked_in_at, fn($q) => $q->where('created_at', '>=', $room->checked_in_at))
             ->first();
 
         if (!$order) {
@@ -2230,8 +2252,9 @@ class GuestController extends Controller
             return back()->with('error', 'Unable to cancel request in demo mode.');
         }
 
-        $sr = ServiceRequest::where('reference_number', $ref)
+        $sr = ServiceRequest::where('reference_number', strtoupper(trim($ref)))
             ->where('room_id', $room->id)
+            ->when($room->checked_in_at, fn($q) => $q->where('created_at', '>=', $room->checked_in_at))
             ->first();
 
         if (!$sr) {
@@ -2279,17 +2302,20 @@ class GuestController extends Controller
             'feedback' => 'nullable|string|max:500',
         ]);
 
+        $refCode = strtoupper(trim($validated['ref']));
         if ($validated['type'] === 'request') {
-            $record = ServiceRequest::where('reference_number', $validated['ref'])
+            $record = ServiceRequest::where('reference_number', $refCode)
                 ->where('room_id', $room->id)
+                ->when($room->checked_in_at, fn($q) => $q->where('created_at', '>=', $room->checked_in_at))
                 ->first();
 
             if (!$record || !in_array($record->status, ['resolved', 'closed'], true)) {
                 return back()->with('error', 'You can rate a request once it is resolved.');
             }
         } else {
-            $record = FoodOrder::where('reference_number', $validated['ref'])
+            $record = FoodOrder::where('reference_number', $refCode)
                 ->where('room_id', $room->id)
+                ->when($room->checked_in_at, fn($q) => $q->where('created_at', '>=', $room->checked_in_at))
                 ->first();
 
             if (!$record || $record->status !== 'delivered') {

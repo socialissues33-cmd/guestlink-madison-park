@@ -3776,6 +3776,12 @@ html[data-theme="light"] body .mp-dish-stepper button:first-child {
 html[data-theme="light"] body .mp-dish-stepper span {
     color: #0F172A !important;
 }
+html[data-theme="light"] body .mp-shell .text-sky-300,
+html[data-theme="light"] body .page-content [style*="color:#e0f2fe" i],
+html[data-theme="light"] body .page-content [style*="color:#bae6fd" i],
+html[data-theme="light"] body .page-content [style*="color:#7dd3fc" i] {
+    color: #0369A1 !important;
+}
 @media (min-width: 768px) {
     html body:has(.mp-shell) {
         padding: 1.15rem 1rem 0 !important;
