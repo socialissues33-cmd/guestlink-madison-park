@@ -2436,7 +2436,6 @@ html[data-theme="light"] body .step-node.upcoming {
 }
 html[data-theme="light"] body #cartBottomSheet,
 html[data-theme="light"] body #aiConciergeDrawer,
-html[data-theme="light"] body #floatingCartBar > div,
 html[data-theme="light"] body .guest-live-toast {
     background: #FFFFFF !important;
     border-color: #C49B3E !important;
@@ -3717,6 +3716,12 @@ html[data-theme="light"] .mp-shell .mp-banner-cta-circle {
    ========================================================================== */
 
 /* A. Guest Portal PC Desktop Frame Alignment (>= 768px): keep fixed nav/cart/drawers docked cleanly inside rounded .mp-shell */
+html body #floatingCartBar .mp-cart-pill:hover {
+    background: #D6B25E !important;
+}
+html[data-theme="light"] body #floatingCartBar .mp-cart-pill {
+    box-shadow: 0 12px 28px rgba(15, 23, 42, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.35) !important;
+}
 @media (min-width: 768px) {
     html body nav[aria-label="Guest navigation"].fixed.bottom-0 {
         bottom: 1.15rem !important;

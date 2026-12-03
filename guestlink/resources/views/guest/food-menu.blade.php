@@ -149,27 +149,28 @@
 
     </div>
 
-    {{-- Floating Cart Summary Bar (Cleanly docked above 5-tab nav & raised AI center orb) --}}
+    {{-- Floating Cart Checkout Pill (Cleanly docked above 5-tab nav & raised AI center orb) --}}
     <div id="floatingCartBar"
-         class="hidden fixed bottom-[104px] inset-x-0 z-30 max-w-md mx-auto px-4 cursor-pointer"
-         onclick="openCartDrawer()">
-        <div class="rounded-2xl p-3 bg-[#101828]/96 border border-[color:var(--mp-line-strong)] shadow-[0_18px_40px_rgba(0,0,0,0.8)] flex items-center justify-between gap-3 backdrop-blur-xl">
-            <div class="flex items-center gap-3 min-w-0">
-                <div class="w-10 h-10 rounded-xl bg-[rgba(201,162,74,0.14)] border border-[color:var(--mp-line-strong)] flex items-center justify-center text-[color:var(--mp-gold-bright)] font-bold text-xs mp-num shrink-0">
+         class="hidden fixed bottom-[102px] inset-x-0 z-30 max-w-md mx-auto px-4">
+        <button type="button" onclick="openCartDrawer()"
+                class="mp-cart-pill w-full rounded-full px-3.5 py-2.5 flex items-center justify-between gap-3 cursor-pointer active:scale-[0.985] transition-[background-color,transform] duration-150"
+                style="background:#C9A24A; color:#141006; border:1px solid rgba(181,137,46,0.85); box-shadow:0 14px 34px rgba(0,0,0,0.52), inset 0 1px 0 rgba(255,255,255,0.32);">
+            <span class="flex items-center gap-2.5 min-w-0">
+                <span class="h-7 min-w-[28px] px-2 rounded-full bg-[#141006] text-[#F4DC8B] inline-flex items-center justify-center text-xs font-bold mp-num shrink-0">
                     <span id="cartCount">0</span>
-                </div>
-                <div class="min-w-0">
-                    <div class="text-sm font-serif font-semibold text-[#F6F1E7] leading-tight mp-num">
-                        ₱<span id="cartTotal">0.00</span>
-                    </div>
-                    <div class="text-[11px] text-[#A8A397] mt-0.5 truncate">Tap to review order</div>
-                </div>
-            </div>
-            <button type="button" class="mp-btn !min-h-[38px] !px-4 !py-1.5 !text-xs shrink-0">
-                <span>View Cart</span>
-                <i class="bi bi-arrow-right"></i>
-            </button>
-        </div>
+                </span>
+                <span class="flex items-center gap-1.5 min-w-0">
+                    <i class="bi bi-bag-check-fill text-sm shrink-0" aria-hidden="true"></i>
+                    <span class="text-[13px] font-bold tracking-wide truncate">View Order</span>
+                </span>
+            </span>
+            <span class="flex items-center gap-2 shrink-0">
+                <span class="text-[14px] font-bold mp-num">₱<span id="cartTotal">0.00</span></span>
+                <span class="w-7 h-7 rounded-full bg-[#141006]/15 inline-flex items-center justify-center">
+                    <i class="bi bi-arrow-right text-xs" aria-hidden="true"></i>
+                </span>
+            </span>
+        </button>
     </div>
 
     {{-- Slide-up Bottom Sheet Cart Drawer --}}
