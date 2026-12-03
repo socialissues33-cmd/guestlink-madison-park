@@ -112,7 +112,7 @@
 
                     @if($item->image)
                     <img src="{{ asset($item->image) }}" alt="{{ $item->name }}" loading="lazy" decoding="async"
-                         class="w-14 h-14 rounded-xl object-cover border border-[color:var(--mp-hairline-md)] shrink-0">
+                         class="w-16 h-16 rounded-xl object-cover border border-[color:var(--mp-hairline-md)] shrink-0">
                     @endif
 
                     <div class="flex-1 min-w-0">
