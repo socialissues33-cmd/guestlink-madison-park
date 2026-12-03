@@ -189,7 +189,7 @@
                     <span class="mp-icon !w-9 !h-9 shrink-0"><i id="cartHeaderIcon" class="bi bi-receipt"></i></span>
                     <div class="min-w-0">
                         <h2 id="cartHeaderTitle" class="font-serif text-base font-semibold text-[#F6F1E7] leading-tight">Room Delivery Ticket</h2>
-                        <p id="cartHeaderSubtitle" class="text-[11.5px] text-[#98A0AE] mt-0.5 truncate">Room <strong class="text-[color:var(--mp-gold-bright)]">{{ $room->room_number }}</strong> &middot; Pay on delivery (Cash / GCash)</p>
+                        <p id="cartHeaderSubtitle" class="text-[11.5px] text-[#98A0AE] mt-0.5 truncate">Room <strong class="text-[color:var(--mp-gold-bright)]">{{ $room->room_number }}</strong> &middot; Pay on delivery (Cash)</p>
                     </div>
                 </div>
                 <button type="button" onclick="closeCartDrawer()" aria-label="Close cart"
@@ -251,7 +251,7 @@
             <div>
                 <div class="flex items-center justify-between mb-1.5">
                     <label class="mp-label !mb-0">Payment Method</label>
-                    <span class="text-[11px] text-[#7D8696]">Cash / GCash / Room Bill</span>
+                    <span class="text-[11px] text-[#7D8696]">Cash / Room Bill</span>
                 </div>
                 <div class="grid grid-cols-2 gap-2">
                     <label class="cursor-pointer">
@@ -261,7 +261,7 @@
                                 <i class="bi bi-cash-coin text-[color:var(--mp-gold-bright)]"></i>
                                 <span id="payDirectTitle">Pay on Delivery</span>
                             </div>
-                            <p id="payDirectSub" class="text-[11px] text-[#8C94A4] mt-0.5 leading-snug">Cash / GCash to server upon arrival</p>
+                            <p id="payDirectSub" class="text-[11px] text-[#8C94A4] mt-0.5 leading-snug">Cash to server upon arrival</p>
                         </div>
                     </label>
                     <label class="cursor-pointer">
@@ -318,7 +318,7 @@
                 <div class="flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-[rgba(201,162,74,0.08)] border border-[color:var(--mp-line)]">
                     <div class="min-w-0 pr-2">
                         <span id="cartTotalLabel" class="block text-[10.5px] uppercase tracking-wider text-[#A8A397] font-semibold">Amount to Pay</span>
-                        <span id="cartTotalSub" class="text-[11px] text-[#8C94A4] block truncate">Pay Cash / GCash upon room delivery</span>
+                        <span id="cartTotalSub" class="text-[11px] text-[#8C94A4] block truncate">Pay Cash upon room delivery</span>
                     </div>
                     <span class="text-lg font-serif font-semibold text-[color:var(--mp-gold-bright)] mp-num shrink-0">
                         ₱<span id="finalTotal">0.00</span>
@@ -511,8 +511,8 @@ function syncOrderPreferences() {
     if (payDirectTitle) payDirectTitle.textContent = isDineIn ? 'Pay at Cashier' : 'Pay on Delivery';
     if (payDirectSub) {
         payDirectSub.textContent = isDineIn
-            ? 'Cash / GCash at Times Square Cashier'
-            : 'Cash / GCash to server upon arrival';
+            ? 'Pay Cash at Times Square Cashier'
+            : 'Cash to server upon arrival';
     }
 
     if (headerIcon) {
@@ -523,7 +523,7 @@ function syncOrderPreferences() {
     }
     if (headerSub) {
         const payTag = isDirect
-            ? (isDineIn ? 'Pay at Times Square Cashier' : 'Pay on delivery (Cash / GCash)')
+            ? (isDineIn ? 'Pay Cash at Times Square Cashier' : 'Pay on delivery (Cash)')
             : 'Charged to Room Folio';
         headerSub.innerHTML = isDineIn
             ? `Ground Floor Restaurant &middot; <strong class="text-[color:var(--mp-gold-bright)]">Room ${escapeHtml(roomNum)}</strong> &middot; ${payTag}`
@@ -536,8 +536,8 @@ function syncOrderPreferences() {
     if (totalSub) {
         if (isDirect) {
             totalSub.textContent = isDineIn
-                ? 'Pay Cash / GCash / Card at Times Square Cashier'
-                : `Pay Cash / GCash upon arrival at Room ${roomNum}`;
+                ? 'Pay Cash at Times Square Cashier'
+                : `Pay Cash upon arrival at Room ${roomNum}`;
         } else {
             totalSub.textContent = `Room ${roomNum} Account Folio (+10% SC at FO Check-Out)`;
         }

@@ -157,7 +157,7 @@
                         <div style="font-size:0.66rem; margin-top:2px;">
                             @if($order->isPayOnArrival())
                                 <span style="color:#6ee7b7; font-weight:600;">
-                                    <i class="bi bi-cash-coin me-1"></i>{{ $order->isDineIn() ? 'Pay at Cashier' : 'Collect Cash/GCash' }}
+                                    <i class="bi bi-cash-coin me-1"></i>{{ $order->isDineIn() ? 'Pay Cash at Cashier' : 'Collect Cash' }}
                                 </span>
                             @else
                                 <span style="color:#98A0AE;">

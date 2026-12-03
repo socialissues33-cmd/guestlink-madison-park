@@ -86,7 +86,7 @@ class FoodOrder extends Model
     public function getPaymentMethodLabelAttribute(): string
     {
         if ($this->isPayOnArrival()) {
-            return $this->isDineIn() ? 'Pay at Times Square Cashier' : 'Pay on Delivery (Cash/GCash)';
+            return $this->isDineIn() ? 'Pay Cash at Times Square Cashier' : 'Pay on Delivery (Cash)';
         }
         return 'Charge to Room (FO Check-Out)';
     }
