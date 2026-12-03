@@ -108,14 +108,28 @@
                 @foreach($category->foodItems as $item)
                 <div class="food-item-card mp-card p-3.5 flex items-center justify-between gap-3.5"
                      id="card-{{ $item->id }}"
-                     data-id="{{ $item->id }}" data-name="{{ $item->name }}" data-price="{{ $item->price }}" data-image="{{ $item->image ? asset($item->image) : '' }}">
+                     data-id="{{ $item->id }}"
+                     data-name="{{ $item->name }}"
+                     data-price="{{ $item->price }}"
+                     data-description="{{ $item->description ?? '' }}"
+                     data-category="{{ $category->name }}"
+                     data-image="{{ $item->image ? asset($item->image) : '' }}">
 
                     @if($item->image)
-                    <img src="{{ asset($item->image) }}" alt="{{ $item->name }}" loading="lazy" decoding="async"
-                         class="w-16 h-16 rounded-xl object-cover border border-[color:var(--mp-hairline-md)] shrink-0">
+                    <button type="button"
+                            onclick="openDishPreview('{{ $item->id }}')"
+                            aria-label="View full photo of {{ $item->name }}"
+                            title="Tap to view photo"
+                            class="group relative w-16 h-16 rounded-xl overflow-hidden border border-[color:var(--mp-hairline-md)] hover:border-[color:var(--mp-gold)] shrink-0 cursor-pointer focus:outline-none focus:ring-2 focus:ring-[color:var(--mp-gold)] transition">
+                        <img src="{{ asset($item->image) }}" alt="{{ $item->name }}" loading="lazy" decoding="async"
+                             class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-200">
+                        <span class="absolute bottom-1 right-1 w-5 h-5 rounded-md bg-black/65 backdrop-blur-sm text-[#F6F1E7] flex items-center justify-center text-[9px] border border-white/15">
+                            <i class="bi bi-arrows-fullscreen" aria-hidden="true"></i>
+                        </span>
+                    </button>
                     @endif
 
-                    <div class="flex-1 min-w-0">
+                    <div class="flex-1 min-w-0 cursor-pointer" onclick="openDishPreview('{{ $item->id }}')">
                         <div class="font-serif font-semibold text-[0.95rem] text-[#F6F1E7] leading-snug">{{ $item->name }}</div>
                         @if($item->description)
                         <div class="text-xs text-[#98A0AE] line-clamp-2 mt-0.5 leading-relaxed">{{ $item->description }}</div>
@@ -333,6 +347,63 @@
         </form>
     </div>
 
+    {{-- Dish Photo Preview Lightbox Modal --}}
+    <div id="dishPreviewModal" role="dialog" aria-modal="true" aria-labelledby="dishPreviewTitle"
+         class="hidden fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/80 backdrop-blur-md"
+         onclick="if(event.target === this) closeDishPreview()">
+        <div id="dishPreviewCard"
+             class="mp-dish-modal w-full max-w-[360px] rounded-[24px] bg-[#0B111D] border border-[rgba(201,162,74,0.34)] shadow-[0_28px_72px_rgba(0,0,0,0.88)] overflow-hidden transition-transform duration-200 scale-95">
+            <div class="relative bg-[#070B12]">
+                <img id="dishPreviewImg" src="" alt="" class="w-full aspect-square max-h-[300px] object-cover block">
+                <span id="dishPreviewCategory"
+                      class="mp-photo-badge absolute top-3 left-3 inline-flex items-center px-2.5 py-1 rounded-full bg-[#080C14]/80 backdrop-blur-md border border-[rgba(201,162,74,0.38)] text-[10.5px] font-semibold uppercase tracking-wider text-[#F4DC8B]">
+                    Dish
+                </span>
+                <button type="button" onclick="closeDishPreview()" aria-label="Close dish preview"
+                        class="absolute top-3 right-3 w-8 h-8 rounded-full bg-[#080C14]/80 backdrop-blur-md border border-white/20 text-[#F6F1E7] hover:bg-black/95 flex items-center justify-center cursor-pointer transition">
+                    <i class="bi bi-x-lg text-xs"></i>
+                </button>
+            </div>
+            <div class="p-5 space-y-4">
+                <div class="space-y-1.5">
+                    <div class="flex items-start justify-between gap-3">
+                        <h3 id="dishPreviewTitle" class="font-serif font-semibold text-lg text-[#F6F1E7] leading-snug">Dish Name</h3>
+                        <span id="dishPreviewPrice" class="font-serif font-semibold text-base text-[color:var(--mp-gold-bright)] mp-num shrink-0">₱0.00</span>
+                    </div>
+                    <p id="dishPreviewDesc" class="text-xs text-[#98A0AE] leading-relaxed"></p>
+                </div>
+
+                <div class="pt-1 flex items-center justify-between gap-3">
+                    <button type="button" id="dishPreviewAddBtn" onclick="adjustPreviewItem(1)"
+                            class="mp-btn w-full !min-h-[42px] !py-2 !text-[13px]">
+                        <i class="bi bi-plus-lg"></i>
+                        <span>Add to Order</span>
+                    </button>
+
+                    <div id="dishPreviewStepperWrap" class="hidden w-full flex items-center justify-between gap-2">
+                        <div class="mp-dish-stepper flex items-center gap-1.5 bg-[#080C14]/90 border border-[color:var(--mp-hairline-md)] rounded-full p-1">
+                            <button type="button" onclick="adjustPreviewItem(-1)" aria-label="Decrease quantity"
+                                    class="w-9 h-9 rounded-full bg-white/[0.06] hover:bg-white/15 text-[#C8C2B5] hover:text-white flex items-center justify-center text-sm transition cursor-pointer active:scale-90">
+                                <i id="dishPreviewMinusIcon" class="bi bi-dash"></i>
+                            </button>
+                            <span id="dishPreviewQty" class="w-8 text-center text-sm font-bold text-[#F6F1E7] mp-num">1</span>
+                            <button type="button" onclick="adjustPreviewItem(1)" aria-label="Increase quantity"
+                                    class="w-9 h-9 rounded-full flex items-center justify-center text-sm font-bold transition cursor-pointer active:scale-90"
+                                    style="background:#C9A24A;color:#141006;">
+                                <i class="bi bi-plus"></i>
+                            </button>
+                        </div>
+                        <button type="button" onclick="closeDishPreview()"
+                                class="mp-btn flex-1 !min-h-[42px] !py-2 !px-4 !text-xs">
+                            <i class="bi bi-check2"></i>
+                            <span>Done</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
     {{-- 2. Fixed Bottom Navigation Bar --}}
     @include('guest.partials.bottom-nav', ['active' => 'food'])
 
@@ -344,13 +415,103 @@ const cart = {};
 const prices = {};
 const names  = {};
 const images = {};
+const descriptions = {};
+const categoryNames = {};
+let activePreviewId = null;
 
 document.querySelectorAll('.food-item-card').forEach(card => {
     const id = card.dataset.id;
     prices[id] = parseFloat(card.dataset.price);
     names[id]  = card.dataset.name;
     images[id] = card.dataset.image || '';
+    descriptions[id] = card.dataset.description || '';
+    categoryNames[id] = card.dataset.category || 'Times Square Menu';
     cart[id]   = 0;
+});
+
+function openDishPreview(id) {
+    const key = String(id);
+    if (!names[key]) return;
+    activePreviewId = key;
+
+    const modal = document.getElementById('dishPreviewModal');
+    const card  = document.getElementById('dishPreviewCard');
+    const img   = document.getElementById('dishPreviewImg');
+    const cat   = document.getElementById('dishPreviewCategory');
+    const title = document.getElementById('dishPreviewTitle');
+    const price = document.getElementById('dishPreviewPrice');
+    const desc  = document.getElementById('dishPreviewDesc');
+
+    if (img) {
+        if (images[key]) {
+            img.src = images[key];
+            img.alt = names[key];
+            img.classList.remove('hidden');
+        } else {
+            img.classList.add('hidden');
+        }
+    }
+    if (cat)   cat.textContent = categoryNames[key] || 'Times Square Menu';
+    if (title) title.textContent = names[key];
+    if (price) price.textContent = '₱' + (prices[key] || 0).toFixed(2);
+    if (desc) {
+        desc.textContent = descriptions[key] || 'Freshly prepared to order at Times Square Restaurant.';
+    }
+
+    syncDishPreviewStepper();
+
+    modal.classList.remove('hidden');
+    requestAnimationFrame(() => {
+        if (card) {
+            card.classList.remove('scale-95');
+            card.classList.add('scale-100');
+        }
+    });
+}
+
+function closeDishPreview() {
+    const modal = document.getElementById('dishPreviewModal');
+    const card  = document.getElementById('dishPreviewCard');
+    if (card) {
+        card.classList.remove('scale-100');
+        card.classList.add('scale-95');
+    }
+    modal.classList.add('hidden');
+    activePreviewId = null;
+}
+
+function syncDishPreviewStepper() {
+    if (!activePreviewId) return;
+    const qty = cart[activePreviewId] || 0;
+    const addBtn = document.getElementById('dishPreviewAddBtn');
+    const wrap   = document.getElementById('dishPreviewStepperWrap');
+    const qtyEl  = document.getElementById('dishPreviewQty');
+    const minusI = document.getElementById('dishPreviewMinusIcon');
+
+    if (qty > 0) {
+        if (addBtn) addBtn.classList.add('hidden');
+        if (wrap)   wrap.classList.remove('hidden');
+        if (qtyEl)  qtyEl.textContent = qty;
+        if (minusI) minusI.className = qty === 1 ? 'bi bi-trash3' : 'bi bi-dash';
+    } else {
+        if (addBtn) addBtn.classList.remove('hidden');
+        if (wrap)   wrap.classList.add('hidden');
+    }
+}
+
+function adjustPreviewItem(delta) {
+    if (!activePreviewId) return;
+    adjustCartItem(activePreviewId, delta);
+    syncDishPreviewStepper();
+}
+
+document.addEventListener('keydown', function(e) {
+    if (e.key === 'Escape') {
+        const preview = document.getElementById('dishPreviewModal');
+        if (preview && !preview.classList.contains('hidden')) {
+            closeDishPreview();
+        }
+    }
 });
 
 function adjustCartItem(id, delta) {
@@ -361,6 +522,7 @@ function adjustCartItem(id, delta) {
     const qtyEl = document.getElementById('qty-' + key);
     if (qtyEl) qtyEl.textContent = next;
     updateCart();
+    if (activePreviewId === key) syncDishPreviewStepper();
 }
 
 function clearAllCart() {
@@ -384,7 +546,7 @@ function updateCart() {
             const sub = qty * prices[id];
             total += sub;
             const thumb = images[id]
-                ? `<img src="${escapeHtml(images[id])}" alt="${escapeHtml(names[id])}" class="w-10 h-10 rounded-lg object-cover border border-[color:var(--mp-hairline-md)] shrink-0">`
+                ? `<button type="button" onclick="openDishPreview('${escapeHtml(id)}')" aria-label="Preview ${escapeHtml(names[id])}" class="shrink-0 rounded-lg overflow-hidden border border-[color:var(--mp-hairline-md)] hover:border-[color:var(--mp-gold)] cursor-pointer transition"><img src="${escapeHtml(images[id])}" alt="${escapeHtml(names[id])}" class="w-10 h-10 object-cover block"></button>`
                 : '';
             const minusIcon = qty === 1 ? 'bi-trash3' : 'bi-dash';
             const minusTitle = qty === 1 ? 'Remove item' : 'Decrease quantity';

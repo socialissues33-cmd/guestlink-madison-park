@@ -3754,6 +3754,28 @@ html[data-theme="light"] body .mp-confirm-dialog .mp-confirm-close {
 html body #guestCancelConfirmBtn:hover {
     background: #DC2626 !important;
 }
+html[data-theme="light"] body .mp-dish-modal {
+    background: #FFFFFF !important;
+    border-color: #D4CFC2 !important;
+    box-shadow: 0 28px 70px rgba(15, 23, 42, 0.24) !important;
+}
+html[data-theme="light"] body .mp-dish-modal h3 {
+    color: #0F172A !important;
+}
+html[data-theme="light"] body .mp-dish-modal p {
+    color: #475569 !important;
+}
+html[data-theme="light"] body .mp-dish-stepper {
+    background: #F1F5F9 !important;
+    border-color: #CBD5E1 !important;
+}
+html[data-theme="light"] body .mp-dish-stepper button:first-child {
+    background: #FFFFFF !important;
+    color: #334155 !important;
+}
+html[data-theme="light"] body .mp-dish-stepper span {
+    color: #0F172A !important;
+}
 @media (min-width: 768px) {
     html body:has(.mp-shell) {
         padding: 1.15rem 1rem 0 !important;
