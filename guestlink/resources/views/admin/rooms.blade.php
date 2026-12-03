@@ -67,24 +67,24 @@
                     <th>Room No.</th>
                     <th>Type</th>
                     <th>Floor</th>
-                    <th>Description</th>
+                    <th class="d-none d-xxl-table-cell">Description</th>
                     <th>QR Token</th>
                     <th>Status</th>
-                    <th style="min-width:180px;">Actions</th>
+                    <th>Actions</th>
                 </tr>
             </thead>
             <tbody>
                 @forelse($rooms as $room)
                 <tr class="room-row">
-                    <td>
+                    <td style="white-space:nowrap;">
                         <span class="room-badge-formal" style="background:rgba(201,168,76,0.1); border-color:rgba(201,168,76,0.25); color:#E8D08D; font-weight:700; font-size:0.82rem;">
                             Room {{ $room->room_number }}
                         </span>
                     </td>
-                    <td style="font-size:0.82rem; font-weight:600;">{{ $room->room_type }}</td>
-                    <td style="font-size:0.82rem; color:#8899AA;">Floor {{ $room->floor }}</td>
-                    <td style="font-size:0.78rem; color:#8899AA; max-width:150px;">{{ $room->description ?: '—' }}</td>
-                    <td>
+                    <td style="font-size:0.82rem; font-weight:600; white-space:nowrap;">{{ $room->room_type }}</td>
+                    <td style="font-size:0.82rem; color:#8899AA; white-space:nowrap;">Floor {{ $room->floor }}</td>
+                    <td class="d-none d-xxl-table-cell" style="font-size:0.78rem; color:#8899AA; max-width:150px;">{{ $room->description ?: '—' }}</td>
+                    <td style="white-space:nowrap;">
                         <code style="font-size:0.7rem; color:#8899AA;">{{ substr($room->qr_token, 0, 10) }}...</code>
                         @if(in_array($room->room_number, \App\Models\Room::PERMANENT_QR_ALIASES, true))
                         <span class="badge ms-1" style="background:rgba(201,162,74,0.16); color:#F4DC8B; border:1px solid rgba(201,162,74,0.38); font-size:0.64rem;">
@@ -92,22 +92,22 @@
                         </span>
                         @endif
                     </td>
-                    <td>
+                    <td style="white-space:nowrap;">
                         @if($room->is_active)
                         <span class="badge bg-success">Active</span>
                         @else
                         <span class="badge bg-secondary">Inactive</span>
                         @endif
                     </td>
-                    <td>
-                        <div class="d-flex align-items-center gap-1 flex-wrap">
+                    <td style="white-space:nowrap;">
+                        <div class="d-inline-flex align-items-center gap-1 flex-nowrap">
                             {{-- Download Print QR --}}
-                            <a href="{{ route('admin.rooms.qr.download', $room) }}" class="btn-gold px-2 py-1" style="font-size:0.72rem; border-radius:6px;" title="Print/Download QR Code">
+                            <a href="{{ route('admin.rooms.qr.download', $room) }}" class="btn-gold px-2 py-1" style="font-size:0.72rem; border-radius:6px; white-space:nowrap;" title="Print/Download QR Code">
                                 <i class="bi bi-qr-code"></i> QR
                             </a>
 
                             {{-- Room Folio / Bill Summary --}}
-                            <a href="{{ route('admin.rooms.folio', $room) }}" class="btn-ghost px-2 py-1" style="font-size:0.72rem; color:#E6CA7A; border-color:rgba(201,162,74,0.35);" title="View Room Folio & Charges">
+                            <a href="{{ route('admin.rooms.folio', $room) }}" class="btn-ghost px-2 py-1" style="font-size:0.72rem; color:#E6CA7A; border-color:rgba(201,162,74,0.35); white-space:nowrap;" title="View Room Folio & Charges">
                                 <i class="bi bi-receipt-cutoff"></i> Folio
                             </a>
 
@@ -129,8 +129,8 @@
                             {{-- Start New Guest Stay (Keeps Printed QR Code Unchanged) --}}
                             <form method="POST" action="{{ route('admin.rooms.reset-stay', $room) }}" class="d-inline">
                                 @csrf
-                                <button type="submit" class="btn-ghost px-2 py-1" style="font-size:0.72rem; color:#86EFAC; border-color:rgba(134,239,172,0.32);" title="New Guest Check-In / Reset Room Tickets (Keeps Same Printed QR)" onclick="return confirm('Start a clean stay session for Room {{ $room->room_number }}? Old guest tickets will be hidden while keeping the same printed QR code.')">
-                                    <i class="bi bi-person-check"></i> Reset Stay
+                                <button type="submit" class="btn-ghost px-2 py-1" style="font-size:0.72rem; color:#86EFAC; border-color:rgba(134,239,172,0.32); white-space:nowrap;" title="New Guest Check-In / Reset Room Tickets (Keeps Same Printed QR)" onclick="return confirm('Start a clean stay session for Room {{ $room->room_number }}? Old guest tickets will be hidden while keeping the same printed QR code.')">
+                                    <i class="bi bi-person-check"></i> Reset
                                 </button>
                             </form>
 

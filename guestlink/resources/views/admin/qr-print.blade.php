@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>QR Code – Room {{ $room->room_number }} | Madison Park Hotel</title>
+    <script>(function(){try{var t=localStorage.getItem('guestlink_theme');if(t==='light'||t==='dark'){document.documentElement.setAttribute('data-theme',t);}}catch(e){}})();</script>
     <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
     <style>
@@ -14,12 +15,12 @@
             color: #FFFFFF;
             min-height: 100vh;
             display: flex; align-items: center; justify-content: center;
-            padding: 2rem 1rem;
+            padding: 1rem;
         }
         .card {
             background: linear-gradient(180deg, #162236 0%, #0F1B2D 100%);
             border-radius: 24px;
-            padding: 2.25rem 2rem;
+            padding: 1.5rem 1.5rem;
             max-width: 440px;
             width: 100%;
             text-align: center;
@@ -27,50 +28,57 @@
             border: 1px solid rgba(201,168,76,0.3);
         }
         .hotel-header {
-            display: flex; align-items: center; justify-content: center; gap: 0.85rem;
-            margin-bottom: 1.25rem;
+            display: flex; align-items: center; justify-content: center; gap: 0.75rem;
+            margin-bottom: 0.85rem;
         }
         .logo-img {
-            width: 46px; height: 46px;
+            width: 40px; height: 40px;
             object-fit: contain;
             filter: drop-shadow(0 2px 8px rgba(201,168,76,0.4));
         }
-        .hotel-name { font-family: 'Playfair Display', serif; font-size: 1.35rem; color: #C9A84C; font-weight: 700; }
-        .hotel-sub { font-size: 0.72rem; color: #8899AA; text-transform: uppercase; letter-spacing: 2px; }
+        .hotel-name { font-family: 'Playfair Display', serif; font-size: 1.25rem; color: #C9A84C; font-weight: 700; }
+        .hotel-sub { font-size: 0.68rem; color: #8899AA; text-transform: uppercase; letter-spacing: 2px; }
 
         .room-label {
             background: rgba(201,168,76,0.15);
             color: #E8D08D;
             font-family: 'Playfair Display', serif;
-            font-size: 1.4rem; font-weight: 700;
+            font-size: 1.3rem; font-weight: 700;
             border-radius: 12px;
-            padding: 0.4rem 1.5rem;
+            padding: 0.32rem 1.35rem;
             display: inline-block;
-            margin-bottom: 0.35rem;
+            margin-bottom: 0.3rem;
             border: 1px solid rgba(201,168,76,0.3);
         }
-        .room-type { color: #8899AA; font-size: 0.85rem; margin-bottom: 1.25rem; }
+        .room-type { color: #8899AA; font-size: 0.8rem; margin-bottom: 0.9rem; line-height: 1.45; }
 
         .tabs-nav {
-            display: flex;
-            gap: 0.4rem;
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 0.3rem;
             background: rgba(0,0,0,0.3);
-            padding: 0.3rem;
+            padding: 0.28rem;
             border-radius: 12px;
-            margin-bottom: 1.25rem;
+            margin-bottom: 0.9rem;
             border: 1px solid rgba(255,255,255,0.08);
         }
         .tab-btn {
-            flex: 1;
-            padding: 0.5rem 0.6rem;
+            padding: 0.45rem 0.35rem;
             border-radius: 8px;
             border: none;
             background: transparent;
-            color: #8899AA;
-            font-size: 0.78rem;
+            color: #94A3B8;
+            font-size: 0.73rem;
             font-weight: 600;
             cursor: pointer;
             transition: all 0.2s;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.28rem;
         }
         .tab-btn.active {
             background: linear-gradient(135deg, #C9A84C, #E0C06E);
@@ -82,29 +90,21 @@
         .qr-wrapper {
             background: white;
             border: 3px solid #FFFFFF;
-            border-radius: 18px;
-            padding: 1rem;
+            border-radius: 16px;
+            padding: 0.85rem;
             display: inline-block;
-            margin: 0.5rem 0 1rem 0;
-            box-shadow: 0 10px 25px rgba(0,0,0,0.4);
+            margin: 0.25rem 0 0.7rem 0;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.35);
         }
-        .qr-wrapper svg { display: block; width: 220px; height: 220px; }
+        .qr-wrapper svg { display: block; width: 205px; height: 205px; }
+        .qr-caption { font-size: 0.8rem; color: #CBD5E1; margin-top: 0.2rem; font-weight: 500; line-height: 1.45; }
 
-        .instructions {
-            background: rgba(0,0,0,0.35);
-            border-radius: 12px;
-            padding: 0.85rem 1rem;
-            margin-top: 0.75rem;
-            font-size: 0.82rem; color: #D1D5DB; line-height: 1.5;
-            border: 1px solid rgba(255,255,255,0.08);
-            text-align: left;
-        }
         .url-text {
-            font-family: monospace; font-size: 0.72rem; color: #E8D08D;
-            word-break: break-all; margin-top: 0.5rem;
+            font-family: monospace; font-size: 0.7rem; color: #E8D08D;
+            word-break: break-all; margin-top: 0.55rem;
             background: rgba(0,0,0,0.4);
             padding: 0.4rem 0.6rem;
-            border-radius: 6px;
+            border-radius: 8px;
             display: flex;
             align-items: center;
             justify-content: space-between;
@@ -113,15 +113,15 @@
 
         .actions {
             display: flex;
-            gap: 0.75rem;
-            margin-top: 1.25rem;
+            gap: 0.55rem;
+            margin-top: 0.95rem;
         }
         .btn-gold {
             flex: 1;
             background: linear-gradient(135deg, #C9A84C, #E0C06E);
             color: #0F1B2D; font-weight: 700;
             border: none; border-radius: 10px;
-            padding: 0.7rem 1.25rem; font-size: 0.88rem;
+            padding: 0.65rem 1rem; font-size: 0.84rem;
             cursor: pointer;
             text-decoration: none;
             display: inline-flex;
@@ -129,6 +129,7 @@
             justify-content: center;
             gap: 0.4rem;
             transition: all 0.2s;
+            white-space: nowrap;
         }
         .btn-gold:hover { transform: translateY(-1px); box-shadow: 0 4px 15px rgba(201,168,76,0.4); color: #0F1B2D; }
         .btn-ghost {
@@ -136,18 +137,67 @@
             color: #FFFFFF; font-weight: 600;
             border: 1px solid rgba(255,255,255,0.15);
             border-radius: 10px;
-            padding: 0.7rem 1rem; font-size: 0.88rem;
+            padding: 0.65rem 0.85rem; font-size: 0.84rem;
             cursor: pointer;
             text-decoration: none;
             display: inline-flex;
             align-items: center;
             justify-content: center;
-            gap: 0.4rem;
+            gap: 0.35rem;
             transition: all 0.2s;
+            white-space: nowrap;
         }
         .btn-ghost:hover { background: rgba(255,255,255,0.15); color: #FFFFFF; }
-        .back-link { display: inline-block; margin-top: 1rem; color: #8899AA; font-size: 0.8rem; text-decoration: none; }
+        .back-link { display: inline-block; margin-top: 0.75rem; color: #8899AA; font-size: 0.78rem; text-decoration: none; }
         .back-link:hover { color: #C9A84C; }
+
+        /* Light Mode Support */
+        html[data-theme="light"] body {
+            background: #F4F1EA;
+            color: #0F172A;
+        }
+        html[data-theme="light"] .card {
+            background: #FFFFFF;
+            border-color: #D9C79B;
+            box-shadow: 0 18px 46px rgba(15, 23, 42, 0.12);
+        }
+        html[data-theme="light"] .hotel-name { color: #8A6114; }
+        html[data-theme="light"] .hotel-sub,
+        html[data-theme="light"] .room-type,
+        html[data-theme="light"] .back-link { color: #475569; }
+        html[data-theme="light"] .room-label {
+            background: #FBF6E8;
+            color: #7A5408;
+            border-color: #DFC57E;
+        }
+        html[data-theme="light"] .tabs-nav {
+            background: #F1F5F9;
+            border-color: #CBD5E1;
+        }
+        html[data-theme="light"] .tab-btn { color: #475569; }
+        html[data-theme="light"] .tab-btn.active { color: #0F172A; }
+        html[data-theme="light"] .qr-wrapper {
+            border-color: #E2E8F0;
+            box-shadow: 0 8px 20px rgba(15, 23, 42, 0.08);
+        }
+        html[data-theme="light"] .qr-caption { color: #334155; }
+        html[data-theme="light"] .url-text {
+            background: #F8FAFC;
+            color: #7A5408;
+            border: 1px solid #E2E8F0;
+        }
+        html[data-theme="light"] .btn-ghost {
+            background: #F8FAFC;
+            color: #0F172A;
+            border-color: #CBD5E1;
+        }
+        html[data-theme="light"] .btn-ghost:hover { background: #E2E8F0; color: #0F172A; }
+
+        @media (max-width: 440px) {
+            .card { padding: 1.25rem 1rem; }
+            .tab-btn { font-size: 0.68rem; padding: 0.42rem 0.25rem; }
+            .qr-wrapper svg { width: 190px; height: 190px; }
+        }
 
         @media print {
             body { background: white; color: black; }
@@ -155,6 +205,7 @@
             .card { box-shadow: none; border: 1px solid #ccc; background: white; color: black; }
             .hotel-name { color: #0F1B2D; }
             .room-label { background: #0F1B2D; color: #C9A84C; }
+            .qr-caption { color: #1E293B; }
             .url-text { color: #333; background: #eee; }
         }
     </style>
@@ -186,13 +237,13 @@
         @endphp
         <div class="tabs-nav no-print">
             <button type="button" class="tab-btn {{ $defaultPub ? 'active' : '' }}" id="tabPublicBtn" onclick="switchQrMode('public')">
-                <i class="bi bi-globe"></i> Permanent Cloud QR
+                <i class="bi bi-globe"></i><span>Cloud QR</span>
             </button>
             <button type="button" class="tab-btn {{ $defaultPub ? '' : 'active' }}" id="tabLocalBtn" onclick="switchQrMode('local')">
-                <i class="bi bi-wifi"></i> Local Wi-Fi ({{ $lanHost }})
+                <i class="bi bi-wifi"></i><span>Local Wi-Fi</span>
             </button>
             <button type="button" class="tab-btn" id="tabWifiBtn" onclick="switchQrMode('wifi')">
-                <i class="bi bi-router"></i> Free Wi-Fi QR
+                <i class="bi bi-router"></i><span>Free Wi-Fi</span>
             </button>
         </div>
 
@@ -201,12 +252,12 @@
             <div class="qr-wrapper" id="qrWrapperPublic">
                 {!! $effectivePublicQr !!}
             </div>
-            <div style="font-size:0.84rem; color:#CBD5E1; margin-top:0.25rem; font-weight:500;">
+            <div class="qr-caption">
                 Scan with your phone camera to access Room {{ $room->room_number }} Concierge &amp; Dining
             </div>
             <div class="url-text no-print">
                 <span style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">{{ $effectivePublicUrl }}</span>
-                <button type="button" onclick="copyToClipboard('{{ $effectivePublicUrl }}')" style="background:rgba(201,168,76,0.2); color:#E8D08D; border:1px solid rgba(201,168,76,0.4); border-radius:5px; padding:2px 8px; font-size:0.68rem; font-weight:600; cursor:pointer; flex-shrink:0;">
+                <button type="button" onclick="copyToClipboard('{{ $effectivePublicUrl }}')" style="background:rgba(201,168,76,0.2); color:#B5831B; border:1px solid rgba(201,168,76,0.45); border-radius:5px; padding:2px 8px; font-size:0.68rem; font-weight:700; cursor:pointer; flex-shrink:0;">
                     Copy
                 </button>
             </div>
@@ -217,7 +268,7 @@
             <div class="qr-wrapper" id="qrWrapperLocal">
                 {!! $localQr !!}
             </div>
-            <div style="font-size:0.84rem; color:#CBD5E1; margin-top:0.25rem; font-weight:500;">
+            <div class="qr-caption">
                 Scan with your phone camera to access Room {{ $room->room_number }} Concierge &amp; Dining
             </div>
         </div>
@@ -227,7 +278,7 @@
             <div class="qr-wrapper" id="qrWrapperWifi">
                 {!! $wifiQr !!}
             </div>
-            <div style="font-size:0.84rem; color:#CBD5E1; margin-top:0.25rem; font-weight:500;">
+            <div class="qr-caption">
                 Free Hotel Wi-Fi (No Voucher Needed) &mdash; Scan to auto-connect to <strong>{{ $wifiSsid }}</strong>
             </div>
         </div>

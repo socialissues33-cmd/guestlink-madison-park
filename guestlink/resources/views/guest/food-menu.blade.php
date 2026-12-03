@@ -123,7 +123,7 @@
                             class="group relative w-16 h-16 rounded-xl overflow-hidden border border-[color:var(--mp-hairline-md)] hover:border-[color:var(--mp-gold)] shrink-0 cursor-pointer focus:outline-none focus:ring-2 focus:ring-[color:var(--mp-gold)] transition">
                         <img src="{{ asset($item->image) }}" alt="{{ $item->name }}" loading="lazy" decoding="async"
                              class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-200">
-                        <span class="absolute bottom-1 right-1 w-5 h-5 rounded-md bg-black/65 backdrop-blur-sm text-[#F6F1E7] flex items-center justify-center text-[9px] border border-white/15">
+                        <span class="mp-photo-control absolute bottom-1 right-1 w-5 h-5 rounded-md bg-black/65 backdrop-blur-sm text-[#F6F1E7] flex items-center justify-center text-[9px] border border-white/15">
                             <i class="bi bi-arrows-fullscreen" aria-hidden="true"></i>
                         </span>
                     </button>
@@ -214,11 +214,11 @@
         </div>
 
         {{-- Food Order Form (Scrollable Middle + Sticky Confirm Footer) --}}
-        <form method="POST" action="{{ route('guest.food.order', $token) }}" id="foodOrderForm" class="flex-1 min-h-0 flex flex-col">
+        <form method="POST" action="{{ route('guest.food.order', $token) }}" id="foodOrderForm" class="flex-1 min-h-0 flex flex-col overflow-hidden">
             @csrf
             <div id="orderItemsInput"></div>
 
-            <div class="flex-1 overflow-y-auto no-scrollbar px-5 py-3.5 space-y-3.5">
+            <div class="flex-1 min-h-0 overflow-y-auto overscroll-contain no-scrollbar px-5 py-3.5 space-y-3.5">
                 {{-- Editable Order Items Summary List --}}
                 <div>
                     <div class="flex items-center justify-between mb-1.5">
@@ -402,7 +402,7 @@
             </div>
 
             {{-- Sticky Bottom Total & Confirm Action (Always Visible on Mobile & PC) --}}
-            <div class="px-5 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] border-t border-[color:var(--mp-hairline)] space-y-2.5 shrink-0">
+            <div class="px-5 pt-3 pb-[max(0.95rem,env(safe-area-inset-bottom))] border-t border-[color:var(--mp-hairline-md)] shadow-[0_-10px_24px_rgba(0,0,0,0.28)] space-y-2.5 shrink-0">
                 <div class="flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-[rgba(201,162,74,0.08)] border border-[color:var(--mp-line)]">
                     <div class="min-w-0 pr-2">
                         <span id="cartTotalLabel" class="block text-[10.5px] uppercase tracking-wider text-[#A8A397] font-semibold">Amount to Pay</span>
@@ -434,7 +434,7 @@
                     Dish
                 </span>
                 <button type="button" onclick="closeDishPreview()" aria-label="Close dish preview"
-                        class="absolute top-3 right-3 w-8 h-8 rounded-full bg-[#080C14]/80 backdrop-blur-md border border-white/20 text-[#F6F1E7] hover:bg-black/95 flex items-center justify-center cursor-pointer transition">
+                        class="mp-photo-control absolute top-3 right-3 w-8 h-8 rounded-full bg-[#080C14]/80 backdrop-blur-md border border-white/20 text-[#F6F1E7] hover:bg-black/95 flex items-center justify-center cursor-pointer transition">
                     <i class="bi bi-x-lg text-xs"></i>
                 </button>
             </div>
@@ -689,12 +689,16 @@ function openCartDrawer() {
     const sheet    = document.getElementById('cartBottomSheet');
     backdrop.classList.remove('hidden');
     sheet.classList.remove('translate-y-full');
+    document.documentElement.style.overflow = 'hidden';
+    document.body.style.overflow = 'hidden';
 }
 
 function closeCartDrawer() {
     const backdrop = document.getElementById('cartDrawerBackdrop');
     const sheet    = document.getElementById('cartBottomSheet');
     sheet.classList.add('translate-y-full');
+    document.documentElement.style.overflow = '';
+    document.body.style.overflow = '';
     setTimeout(() => {
         backdrop.classList.add('hidden');
     }, 250);

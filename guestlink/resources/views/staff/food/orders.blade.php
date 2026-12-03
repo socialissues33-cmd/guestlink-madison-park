@@ -108,7 +108,7 @@
                        id="foodOrderSearchInput"
                        name="search"
                        class="form-control"
-                       placeholder="Search Ref, Room, Guest, Dish..."
+                       placeholder="Search ref, room, dish..."
                        value="{{ request('search') }}"
                        onkeyup="liveFilterOrders(this.value)"
                        autocomplete="off">
@@ -268,9 +268,11 @@
                 </tr>
                 @empty
                 <tr id="emptyRow">
-                    <td colspan="8" style="text-align:center; color:#8899AA; padding:3.5rem;">
-                        <div style="font-size:1.75rem; margin-bottom:0.5rem; opacity:0.55;"><i class="bi bi-cup-hot"></i></div>
-                        No food orders match your criteria.
+                    <td colspan="8" style="text-align:center; color:#8899AA; padding:3rem 1rem;">
+                        <div class="table-empty-sticky">
+                            <div style="font-size:1.75rem; margin-bottom:0.5rem; opacity:0.55;"><i class="bi bi-cup-hot"></i></div>
+                            No food orders match your criteria.
+                        </div>
                     </td>
                 </tr>
                 @endforelse

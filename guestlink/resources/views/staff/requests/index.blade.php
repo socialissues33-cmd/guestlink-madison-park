@@ -198,7 +198,7 @@
                            id="requestsSearchInput"
                            name="search"
                            class="form-control"
-                           placeholder="Ref #, room, keyword..."
+                           placeholder="Ref #, room..."
                            value="{{ request('search') }}"
                            onkeyup="liveFilterRequests(this.value)"
                            autocomplete="off">
@@ -474,9 +474,11 @@
                 </tr>
                 @empty
                 <tr id="reqEmptyRow">
-                    <td colspan="10" style="text-align:center; color:#8899AA; padding:3.5rem;">
-                        <div style="font-size:1.75rem; margin-bottom:0.5rem; opacity:0.55;"><i class="bi bi-inbox"></i></div>
-                        No requests found matching criteria.
+                    <td colspan="10" style="text-align:center; color:#8899AA; padding:3rem 1rem;">
+                        <div class="table-empty-sticky">
+                            <div style="font-size:1.75rem; margin-bottom:0.5rem; opacity:0.55;"><i class="bi bi-inbox"></i></div>
+                            No requests found matching criteria.
+                        </div>
                     </td>
                 </tr>
                 @endforelse
