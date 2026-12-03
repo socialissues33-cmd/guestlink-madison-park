@@ -108,7 +108,7 @@
                 @foreach($category->foodItems as $item)
                 <div class="food-item-card mp-card p-3.5 flex items-center justify-between gap-3.5"
                      id="card-{{ $item->id }}"
-                     data-id="{{ $item->id }}" data-name="{{ $item->name }}" data-price="{{ $item->price }}">
+                     data-id="{{ $item->id }}" data-name="{{ $item->name }}" data-price="{{ $item->price }}" data-image="{{ $item->image ? asset($item->image) : '' }}">
 
                     @if($item->image)
                     <img src="{{ asset($item->image) }}" alt="{{ $item->name }}" loading="lazy" decoding="async"
@@ -205,8 +205,17 @@
             <div id="orderItemsInput"></div>
 
             <div class="flex-1 overflow-y-auto no-scrollbar px-5 py-3.5 space-y-3.5">
-                {{-- Order Items Summary List --}}
-                <div id="orderSummary" class="max-h-40 overflow-y-auto no-scrollbar divide-y divide-[color:var(--mp-hairline)]"></div>
+                {{-- Editable Order Items Summary List --}}
+                <div>
+                    <div class="flex items-center justify-between mb-1.5">
+                        <label class="mp-label !mb-0">Your Items</label>
+                        <button type="button" onclick="clearAllCart()"
+                                class="text-[11px] font-medium text-[#8C94A4] hover:text-rose-400 transition-colors cursor-pointer">
+                            Clear all
+                        </button>
+                    </div>
+                    <div id="orderSummary" class="max-h-52 overflow-y-auto no-scrollbar divide-y divide-[color:var(--mp-hairline)]"></div>
+                </div>
 
             {{-- 1. Dining Mode Selector --}}
             <div>
@@ -333,14 +342,35 @@
 <script>
 const cart = {};
 const prices = {};
-const names = {};
+const names  = {};
+const images = {};
 
 document.querySelectorAll('.food-item-card').forEach(card => {
     const id = card.dataset.id;
     prices[id] = parseFloat(card.dataset.price);
     names[id]  = card.dataset.name;
+    images[id] = card.dataset.image || '';
     cart[id]   = 0;
 });
+
+function adjustCartItem(id, delta) {
+    const key = String(id);
+    if (cart[key] === undefined) return;
+    const next = Math.max(0, Math.min(20, (cart[key] || 0) + delta));
+    cart[key] = next;
+    const qtyEl = document.getElementById('qty-' + key);
+    if (qtyEl) qtyEl.textContent = next;
+    updateCart();
+}
+
+function clearAllCart() {
+    for (const id of Object.keys(cart)) {
+        cart[id] = 0;
+        const qtyEl = document.getElementById('qty-' + id);
+        if (qtyEl) qtyEl.textContent = '0';
+    }
+    updateCart();
+}
 
 function updateCart() {
     let count = 0, total = 0;
@@ -353,13 +383,33 @@ function updateCart() {
             count += qty;
             const sub = qty * prices[id];
             total += sub;
+            const thumb = images[id]
+                ? `<img src="${escapeHtml(images[id])}" alt="${escapeHtml(names[id])}" class="w-10 h-10 rounded-lg object-cover border border-[color:var(--mp-hairline-md)] shrink-0">`
+                : '';
+            const minusIcon = qty === 1 ? 'bi-trash3' : 'bi-dash';
+            const minusTitle = qty === 1 ? 'Remove item' : 'Decrease quantity';
+            const minusHover = qty === 1 ? 'hover:bg-rose-500/20 hover:text-rose-300' : 'hover:bg-white/10 hover:text-white';
             summaryHtml += `
-                <div class="flex items-center justify-between py-2.5 text-xs">
-                    <div class="min-w-0 pr-3">
-                        <span class="text-[#F6F1E7] font-medium">${escapeHtml(names[id])}</span>
-                        <span class="text-[#8C94A4] text-[11px] ml-1.5 mp-num">&times; ${qty}</span>
+                <div class="flex items-center justify-between gap-2.5 py-2.5">
+                    <div class="flex items-center gap-2.5 min-w-0 flex-1">
+                        ${thumb}
+                        <div class="min-w-0 flex-1">
+                            <div class="text-[13px] text-[#F6F1E7] font-semibold leading-snug truncate">${escapeHtml(names[id])}</div>
+                            <div class="text-[11px] text-[#8C94A4] mp-num mt-0.5">₱${prices[id].toFixed(2)} each &middot; <span class="text-[color:var(--mp-gold-bright)] font-semibold">₱${sub.toFixed(2)}</span></div>
+                        </div>
                     </div>
-                    <span class="text-[color:var(--mp-gold-bright)] font-semibold mp-num shrink-0">₱${sub.toFixed(2)}</span>
+                    <div class="cart-drawer-stepper flex items-center gap-1 shrink-0 bg-[#080C14]/90 border border-[color:var(--mp-hairline-md)] rounded-full p-0.5">
+                        <button type="button" onclick="adjustCartItem('${escapeHtml(id)}', -1)" aria-label="${minusTitle}" title="${minusTitle}"
+                                class="w-7 h-7 rounded-full bg-white/[0.05] ${minusHover} text-[#C8C2B5] inline-flex items-center justify-center text-xs transition-colors cursor-pointer active:scale-90">
+                            <i class="bi ${minusIcon}"></i>
+                        </button>
+                        <span class="w-5 text-center text-xs font-semibold text-[#F6F1E7] mp-num">${qty}</span>
+                        <button type="button" onclick="adjustCartItem('${escapeHtml(id)}', 1)" aria-label="Increase quantity" title="Add one more"
+                                class="w-7 h-7 rounded-full inline-flex items-center justify-center text-xs font-bold transition-transform cursor-pointer active:scale-90"
+                                style="background:#C9A24A;color:#141006;">
+                            <i class="bi bi-plus"></i>
+                        </button>
+                    </div>
                 </div>`;
             inputsHtml += `<input type="hidden" name="items[${id}][id]" value="${id}">
                            <input type="hidden" name="items[${id}][quantity]" value="${qty}">`;
@@ -388,21 +438,11 @@ function updateCart() {
 }
 
 document.querySelectorAll('.qty-btn.plus').forEach(btn => {
-    btn.addEventListener('click', () => {
-        const id = btn.dataset.id;
-        if (cart[id] < 20) cart[id]++;
-        document.getElementById('qty-' + id).textContent = cart[id];
-        updateCart();
-    });
+    btn.addEventListener('click', () => adjustCartItem(btn.dataset.id, 1));
 });
 
 document.querySelectorAll('.qty-btn.minus').forEach(btn => {
-    btn.addEventListener('click', () => {
-        const id = btn.dataset.id;
-        if (cart[id] > 0) cart[id]--;
-        document.getElementById('qty-' + id).textContent = cart[id];
-        updateCart();
-    });
+    btn.addEventListener('click', () => adjustCartItem(btn.dataset.id, -1));
 });
 
 function openCartDrawer() {
