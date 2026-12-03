@@ -42,23 +42,53 @@
 @endpush
 
 @section('content')
-{{-- Filter Tabs & Search Bar --}}
+{{-- Record Period Switcher (Today / Weekly / Monthly / All Time) --}}
+@php
+    $currPeriod = $period ?? request('period', 'today');
+    $currStatus = request('status', '');
+    $periodTabs = [
+        'today'   => ['label' => 'Today',         'icon' => 'bi-calendar-event', 'count' => $periodCounts['today'] ?? 0],
+        'weekly'  => ['label' => 'Weekly (7d)',   'icon' => 'bi-calendar-week',  'count' => $periodCounts['weekly'] ?? 0],
+        'monthly' => ['label' => 'Monthly (30d)', 'icon' => 'bi-calendar-month', 'count' => $periodCounts['monthly'] ?? 0],
+        'all'     => ['label' => 'All Records',   'icon' => 'bi-archive',        'count' => $periodCounts['all'] ?? 0],
+    ];
+    $statusTabs = [
+        ''          => ['label' => 'All Orders', 'icon' => 'bi-receipt'],
+        'pending'   => ['label' => 'Pending',    'icon' => 'bi-hourglass-split'],
+        'confirmed' => ['label' => 'Confirmed',  'icon' => 'bi-check2-circle'],
+        'preparing' => ['label' => 'In Kitchen', 'icon' => 'bi-fire'],
+        'ready'     => ['label' => 'Ready',      'icon' => 'bi-bell'],
+        'delivered' => ['label' => 'Delivered',  'icon' => 'bi-box2-heart'],
+        'cancelled' => ['label' => 'Cancelled',  'icon' => 'bi-slash-circle'],
+    ];
+@endphp
+
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+    <div class="filter-segmented d-inline-flex p-1 flex-wrap" role="tablist" aria-label="Order record period">
+        @foreach($periodTabs as $pVal => $pTab)
+        <a href="{{ route('food.orders', array_merge(request()->except(['period', 'page']), ['period' => $pVal])) }}"
+           class="filter-segment-btn {{ $currPeriod === $pVal ? 'active' : '' }}">
+            <i class="bi {{ $pTab['icon'] }} me-1"></i>{{ $pTab['label'] }}
+            <span class="ms-1 opacity-75" style="font-size:0.7rem;">({{ $pTab['count'] }})</span>
+        </a>
+        @endforeach
+    </div>
+
+    <div class="d-flex align-items-center gap-2 flex-wrap" style="font-size:0.78rem;">
+        <span class="px-3 py-1 rounded-pill" style="background:rgba(201,168,76,0.12); border:1px solid rgba(201,168,76,0.28); color:#E8D08D;">
+            <i class="bi bi-cash-stack me-1"></i>Period Total: <strong>₱{{ number_format($periodTotalRevenue ?? 0, 2) }}</strong>
+        </span>
+        <span class="px-2.5 py-1 rounded-pill" style="background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.1); color:#8E9EAF; font-size:0.72rem;" title="Waiting orders past 24 hours automatically complete as Delivered">
+            <i class="bi bi-clock-history me-1"></i>Auto-done after 24h
+        </span>
+    </div>
+</div>
+
+{{-- Status Filter Tabs & Search Bar --}}
 <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-3">
-    @php
-        $currStatus = request('status', '');
-        $statusTabs = [
-            ''          => ['label' => 'All Orders', 'icon' => 'bi-receipt'],
-            'pending'   => ['label' => 'Pending',    'icon' => 'bi-hourglass-split'],
-            'confirmed' => ['label' => 'Confirmed',  'icon' => 'bi-check2-circle'],
-            'preparing' => ['label' => 'In Kitchen', 'icon' => 'bi-fire'],
-            'ready'     => ['label' => 'Ready',      'icon' => 'bi-bell'],
-            'delivered' => ['label' => 'Delivered',  'icon' => 'bi-box2-heart'],
-            'cancelled' => ['label' => 'Cancelled',  'icon' => 'bi-slash-circle'],
-        ];
-    @endphp
     <div class="filter-segmented d-inline-flex p-1 flex-wrap">
         @foreach($statusTabs as $val => $tab)
-        <a href="{{ route('food.orders', array_merge(request()->except(['status', 'page']), $val ? ['status'=>$val] : [])) }}"
+        <a href="{{ route('food.orders', array_merge(request()->except(['status', 'page']), ['period' => $currPeriod], $val ? ['status'=>$val] : [])) }}"
            class="filter-segment-btn {{ $currStatus === $val || (!$currStatus && $val === '') ? 'active' : '' }}">
             <i class="bi {{ $tab['icon'] }} me-1"></i> {{ $tab['label'] }}
         </a>
@@ -68,6 +98,7 @@
     {{-- Instant Live Search Bar --}}
     <div class="d-flex align-items-center gap-2 flex-grow-1 flex-md-grow-0">
         <form method="GET" action="{{ route('food.orders') }}" class="m-0 d-flex align-items-center gap-2 w-100">
+            <input type="hidden" name="period" value="{{ $currPeriod }}">
             @if($currStatus)
             <input type="hidden" name="status" value="{{ $currStatus }}">
             @endif
@@ -83,7 +114,7 @@
                        autocomplete="off">
             </div>
             @if(request('search'))
-            <a href="{{ route('food.orders', $currStatus ? ['status' => $currStatus] : []) }}" class="btn-ghost px-2 py-1 text-decoration-none" style="font-size:0.75rem; border-radius:15px;" title="Clear Search">
+            <a href="{{ route('food.orders', array_filter(['period' => $currPeriod, 'status' => $currStatus])) }}" class="btn-ghost px-2 py-1 text-decoration-none" style="font-size:0.75rem; border-radius:15px;" title="Clear Search">
                 ✕ Clear
             </a>
             @endif
@@ -180,21 +211,29 @@
                     </td>
                     <td>
                         @php
+                            $isTerminalOrder = in_array($order->status, ['delivered', 'cancelled'], true);
                             $diffMins = (int) round($order->created_at->diffInMinutes());
-                            if ($diffMins < 60) {
-                                $timeStr = "{$diffMins}m ago";
-                            } elseif ($diffMins < 1440) {
-                                $hours = floor($diffMins / 60);
-                                $rem = $diffMins % 60;
-                                $timeStr = $rem > 0 ? "{$hours}h {$rem}m ago" : "{$hours}h ago";
+                            if ($isTerminalOrder) {
+                                $timeStr = $order->created_at->isToday()
+                                    ? $order->created_at->format('g:i A')
+                                    : $order->created_at->format('M d, g:i A');
+                                $color = 'var(--muted)';
                             } else {
-                                $days = floor($diffMins / 1440);
-                                $timeStr = "{$days}d ago";
+                                if ($diffMins < 60) {
+                                    $timeStr = "{$diffMins}m ago";
+                                } elseif ($diffMins < 1440) {
+                                    $hours = floor($diffMins / 60);
+                                    $rem = $diffMins % 60;
+                                    $timeStr = $rem > 0 ? "{$hours}h {$rem}m ago" : "{$hours}h ago";
+                                } else {
+                                    $days = floor($diffMins / 1440);
+                                    $timeStr = "{$days}d ago";
+                                }
+                                $color = $diffMins > 25 ? '#fda4af' : ($diffMins > 12 ? '#fde68a' : 'var(--muted)');
                             }
-                            $color = $diffMins > 25 ? '#fda4af' : ($diffMins > 12 ? '#fde68a' : 'var(--muted)');
                         @endphp
                         <span style="color:{{ $color }}; font-size:0.75rem; font-weight:500;" title="{{ $order->created_at->format('M d, Y h:i A') }}">
-                            <i class="bi bi-clock me-1"></i>{{ $timeStr }}
+                            <i class="bi {{ $isTerminalOrder ? 'bi-calendar2-check' : 'bi-clock' }} me-1"></i>{{ $timeStr }}
                         </span>
                     </td>
                     <td style="text-align:right; white-space:nowrap;" onclick="event.stopPropagation();">

@@ -29,7 +29,44 @@ class FoodOrderController extends Controller
 
         \App\Services\StatusProgressionService::runAutoProgression();
 
+        $period = $request->input('period', 'today');
+        if (!in_array($period, ['today', 'weekly', 'monthly', 'all'], true)) {
+            $period = 'today';
+        }
+
+        $todayStart   = now()->startOfDay();
+        $weeklyStart  = now()->subDays(6)->startOfDay();
+        $monthlyStart = now()->subDays(29)->startOfDay();
+
+        // Single aggregate query for Today / Weekly / Monthly / All Time counts
+        $periodRow = FoodOrder::selectRaw(
+            "COUNT(*) as all_count,
+             SUM(CASE WHEN created_at >= ? OR status NOT IN ('delivered','cancelled') THEN 1 ELSE 0 END) as today_count,
+             SUM(CASE WHEN created_at >= ? THEN 1 ELSE 0 END) as weekly_count,
+             SUM(CASE WHEN created_at >= ? THEN 1 ELSE 0 END) as monthly_count",
+            [$todayStart, $weeklyStart, $monthlyStart]
+        )->first();
+
+        $periodCounts = [
+            'today'   => (int) ($periodRow->today_count ?? 0),
+            'weekly'  => (int) ($periodRow->weekly_count ?? 0),
+            'monthly' => (int) ($periodRow->monthly_count ?? 0),
+            'all'     => (int) ($periodRow->all_count ?? 0),
+        ];
+
         $query = FoodOrder::with(['room', 'orderItems.foodItem', 'processedBy']);
+
+        // Apply period filter (when searching explicitly by Ref/Room across history, still respects chosen tab)
+        if ($period === 'today') {
+            $query->where(function ($q) use ($todayStart) {
+                $q->where('created_at', '>=', $todayStart)
+                  ->orWhereNotIn('status', ['delivered', 'cancelled']);
+            });
+        } elseif ($period === 'weekly') {
+            $query->where('created_at', '>=', $weeklyStart);
+        } elseif ($period === 'monthly') {
+            $query->where('created_at', '>=', $monthlyStart);
+        }
 
         if ($request->filled('status')) {
             $query->where('status', $request->status);
@@ -46,8 +83,10 @@ class FoodOrderController extends Controller
             });
         }
 
+        $periodTotalRevenue = (float) (clone $query)->where('status', '!=', 'cancelled')->sum('total_amount');
         $orders = $query->latest()->paginate(15)->withQueryString();
-        return view('staff.food.orders', compact('orders'));
+
+        return view('staff.food.orders', compact('orders', 'period', 'periodCounts', 'periodTotalRevenue'));
     }
 
     public function show(FoodOrder $foodOrder)

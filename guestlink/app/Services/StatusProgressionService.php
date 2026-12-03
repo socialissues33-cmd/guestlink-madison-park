@@ -123,11 +123,36 @@ class StatusProgressionService
         }
 
         $cutoff = now()->subMinutes($minutes);
+        $autoCompleteCutoff = now()->subHours(24);
         $ordersAdvanced = 0;
         $requestsAdvanced = 0;
 
         try {
-            // 1. Auto-advance Food Orders (pending -> confirmed -> preparing -> ready; NEVER auto-delivered)
+            // 0. Auto-complete any waiting Food Orders past 24 hours (prevents stale 10d+ READY/PENDING tickets)
+            $expiredOrders = FoodOrder::whereIn('status', ['pending', 'confirmed', 'preparing', 'ready'])
+                ->where('updated_at', '<=', $autoCompleteCutoff)
+                ->get();
+
+            foreach ($expiredOrders as $order) {
+                // Respect future scheduled orders — only auto-complete once 24h past scheduled_for as well
+                if ($order->scheduled_for && $order->scheduled_for->gt($autoCompleteCutoff)) {
+                    continue;
+                }
+                $from = $order->status;
+                DB::transaction(function () use ($order, $from) {
+                    $order->update(['status' => 'delivered']);
+                    FoodOrderStatusLog::create([
+                        'food_order_id' => $order->id,
+                        'from_status'   => $from,
+                        'to_status'     => 'delivered',
+                        'notes'         => 'Auto-completed (Delivered) after waiting past 24 hours.',
+                        'changed_by'    => null,
+                    ]);
+                });
+                $ordersAdvanced++;
+            }
+
+            // 1. Auto-advance Food Orders (pending -> confirmed -> preparing -> ready; stays ready until confirmed or 24h timeout)
             $orderNextMap = [
                 'pending'   => 'confirmed',
                 'confirmed' => 'preparing',
