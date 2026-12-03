@@ -111,7 +111,7 @@
                      data-id="{{ $item->id }}" data-name="{{ $item->name }}" data-price="{{ $item->price }}">
 
                     @if($item->image)
-                    <img src="{{ asset($item->image) }}" alt="{{ $item->name }}"
+                    <img src="{{ asset($item->image) }}" alt="{{ $item->name }}" loading="lazy" decoding="async"
                          class="w-14 h-14 rounded-xl object-cover border border-[color:var(--mp-hairline-md)] shrink-0">
                     @endif
 

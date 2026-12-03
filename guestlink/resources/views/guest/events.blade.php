@@ -64,7 +64,7 @@
         {{-- Venue Card Detail: FH-01 --}}
         <div id="venueCard-FH-01" class="{{ ($prefillVenue ?? 'FH-01') === 'FH-01' ? '' : 'hidden' }} mp-surface overflow-hidden">
             <div class="h-36 relative overflow-hidden">
-                <img src="{{ asset('images/hotel/madison-event-plaza.jpg') }}" alt="FH-01 Event Plaza" class="w-full h-full object-cover">
+                <img src="{{ asset('images/hotel/madison-event-plaza.jpg') }}" alt="FH-01 Event Plaza" class="w-full h-full object-cover" loading="lazy" decoding="async">
                 <div class="absolute inset-0 bg-gradient-to-t from-[#0E1523] via-transparent to-transparent"></div>
                 <span class="mp-photo-badge absolute bottom-2.5 left-3.5 px-2.5 py-0.5 rounded-md bg-[#080C14]/85 backdrop-blur-sm border border-[color:var(--mp-line)] text-[#F4DC8B] text-[11px] font-semibold">
                     Ground Level &middot; Event Plaza
@@ -98,7 +98,7 @@
         {{-- Venue Card Detail: 1st Floor Indoor Function Hall Rooms (AB, CD, E, F, G, H, IJ) --}}
         <div id="venueCard-FH-ROOM" class="{{ ($prefillVenue ?? '') === 'FH-ROOM' ? '' : 'hidden' }} mp-surface overflow-hidden">
             <div class="h-40 relative overflow-hidden">
-                <img src="{{ asset('images/hotel/madison-function-hall-indoor.jpg') }}" alt="1st Floor Indoor Function Hall Room" class="w-full h-full object-cover">
+                <img src="{{ asset('images/hotel/madison-function-hall-indoor.jpg') }}" alt="1st Floor Indoor Function Hall Room" class="w-full h-full object-cover" loading="lazy" decoding="async">
                 <div class="absolute inset-0 bg-gradient-to-t from-[#0E1523] via-transparent to-transparent"></div>
                 <span class="mp-photo-badge absolute bottom-2.5 left-3.5 px-2.5 py-0.5 rounded-md bg-[#080C14]/85 backdrop-blur-sm border border-[color:var(--mp-line)] text-[#F4DC8B] text-[11px] font-semibold">
                     1st Floor &middot; Indoor Function Hall
@@ -151,7 +151,7 @@
         {{-- Venue Card Detail: DJP-01 --}}
         <div id="venueCard-DJP-01" class="{{ ($prefillVenue ?? '') === 'DJP-01' ? '' : 'hidden' }} mp-surface overflow-hidden">
             <div class="h-40 relative overflow-hidden">
-                <img src="{{ asset('images/hotel/madison-function-hall-indoor.jpg') }}" alt="DJP Events Hall" class="w-full h-full object-cover">
+                <img src="{{ asset('images/hotel/madison-function-hall-indoor.jpg') }}" alt="DJP Events Hall" class="w-full h-full object-cover" loading="lazy" decoding="async">
                 <div class="absolute inset-0 bg-gradient-to-t from-[#0E1523] via-transparent to-transparent"></div>
                 <span class="mp-photo-badge absolute bottom-2.5 left-3.5 px-2.5 py-0.5 rounded-md bg-[#080C14]/85 backdrop-blur-sm border border-[color:var(--mp-line)] text-[#F4DC8B] text-[11px] font-semibold">
                     Floor 2 &middot; Executive Suite

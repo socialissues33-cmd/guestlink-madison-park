@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Room;
+use Illuminate\Support\Facades\Cache;
 use SimpleSoftwareIO\QrCode\Facades\QrCode;
 
 class QrUrlService
@@ -35,11 +36,15 @@ class QrUrlService
             ? "WIFI:T:WPA;S:{$wifiSsid};P:{$wifiPassword};;"
             : "WIFI:T:nopass;S:{$wifiSsid};;";
 
-        $wifiQr = QrCode::format('svg')
-            ->size(320)->margin(2)->errorCorrection('M')->generate($wifiPayload);
+        $wifiQr = Cache::remember('qr_svg_wifi320_' . md5($wifiPayload), 3600, function () use ($wifiPayload) {
+            return (string) QrCode::format('svg')
+                ->size(320)->margin(2)->errorCorrection('M')->generate($wifiPayload);
+        });
 
-        $wifiQrMini = QrCode::format('svg')
-            ->size(110)->margin(1)->errorCorrection('M')->generate($wifiPayload);
+        $wifiQrMini = Cache::remember('qr_svg_wifi110_' . md5($wifiPayload), 3600, function () use ($wifiPayload) {
+            return (string) QrCode::format('svg')
+                ->size(110)->margin(1)->errorCorrection('M')->generate($wifiPayload);
+        });
 
         return [
             'wifiSsid'      => $wifiSsid,
@@ -168,11 +173,17 @@ class QrUrlService
         $localUrl = "http://{$lanHost}{$portSuffix}/guest/{$room->qr_token}";
         $publicUrl = $tunnelHost ? "{$tunnelHost}/guest/{$room->qr_token}" : $localUrl;
 
-        $publicQr = QrCode::format('svg')
-            ->size(320)->margin(2)->errorCorrection('H')->generate($publicUrl);
+        $publicQr = Cache::remember('qr_svg_pub_' . md5($publicUrl), 3600, function () use ($publicUrl) {
+            return (string) QrCode::format('svg')
+                ->size(320)->margin(2)->errorCorrection('H')->generate($publicUrl);
+        });
 
-        $localQr = QrCode::format('svg')
-            ->size(320)->margin(2)->errorCorrection('H')->generate($localUrl);
+        $localQr = ($localUrl === $publicUrl)
+            ? $publicQr
+            : Cache::remember('qr_svg_loc_' . md5($localUrl), 3600, function () use ($localUrl) {
+                return (string) QrCode::format('svg')
+                    ->size(320)->margin(2)->errorCorrection('H')->generate($localUrl);
+            });
 
         $preferredMode = ($isCloudDomain || (($wifiData['qrMode'] ?? 'local') === 'public' && $hasTunnel))
             ? 'public'

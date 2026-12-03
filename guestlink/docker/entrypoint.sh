@@ -43,9 +43,8 @@ if ($k === "") {
 ')"
 export APP_KEY
 
-# 4. Run non-destructive migrations & warm Laravel production caches
+# 4. Run non-destructive migrations & warm runtime config/route caches (views/events pre-compiled in Docker image!)
 cd "$APP_DIR"
-php artisan optimize:clear || true
 php artisan migrate --force
 
 if [ "${NEEDS_SEED:-0}" = "1" ]; then
@@ -54,7 +53,6 @@ fi
 
 php artisan config:cache
 php artisan route:cache
-php artisan view:cache
 
 echo "[GuestLink] Ready. Starting Apache2 on 0.0.0.0:${PORT}..."
 exec apache2-foreground

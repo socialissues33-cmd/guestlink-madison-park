@@ -1,6 +1,9 @@
 {{-- File: guestlink/resources/views/guest/landing.blade.php --}}
 @extends('layouts.guest')
 @section('title', 'Welcome')
+@push('styles')
+<link rel="preload" as="image" href="{{ asset('images/hotel/madison-entrance-night2-wide.jpg') }}">
+@endpush
 
 @section('content')
 @php
@@ -161,7 +164,7 @@
         <a href="{{ route('guest.events', $token) }}" id="events-banner"
            class="mp-page-hero block group">
             <div class="relative h-36 overflow-hidden">
-                <img src="{{ asset('images/hotel/madison-event-plaza.jpg') }}" alt="Function halls and event plaza"
+                <img src="{{ asset('images/hotel/madison-event-plaza.jpg') }}" alt="Function halls and event plaza" loading="lazy" decoding="async"
                      class="w-full h-full object-cover opacity-80 group-hover:scale-[1.03] transition-transform duration-500" loading="lazy">
                 <div class="absolute inset-0 bg-gradient-to-t from-[#080C14] via-[#080C14]/55 to-transparent"></div>
                 <div class="absolute inset-x-0 bottom-0 p-4 flex items-end justify-between gap-3">

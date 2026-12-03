@@ -25,34 +25,40 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && a2enmod rewrite deflate headers expires \
     && rm -rf /var/lib/apt/lists/*
 
-# Tune PHP & OPcache for smooth multi-guest presentation performance
+# Tune PHP & OPcache for fast multi-guest presentation performance
 RUN { \
         echo "memory_limit=256M"; \
         echo "upload_max_filesize=12M"; \
         echo "post_max_size=16M"; \
         echo "max_execution_time=60"; \
+        echo "realpath_cache_size=4096K"; \
+        echo "realpath_cache_ttl=600"; \
         echo "opcache.enable=1"; \
+        echo "opcache.enable_file_override=1"; \
         echo "opcache.memory_consumption=128"; \
         echo "opcache.interned_strings_buffer=16"; \
         echo "opcache.max_accelerated_files=10000"; \
         echo "opcache.validate_timestamps=0"; \
     } > /usr/local/etc/php/conf.d/guestlink-prod.ini
 
-# Configure Apache DocumentRoot -> /var/www/html/public
+# Configure Apache DocumentRoot -> /var/www/html/public + KeepAlive + Gzip + Immutable Static Cache
 ENV APACHE_DOCUMENT_ROOT=/var/www/html/public
 RUN sed -ri -e 's!/var/www/html!${APACHE_DOCUMENT_ROOT}!g' /etc/apache2/sites-available/*.conf \
     && sed -ri -e 's!/var/www/!${APACHE_DOCUMENT_ROOT}!g' /etc/apache2/apache2.conf /etc/apache2/conf-available/*.conf \
     && { \
+        echo 'KeepAlive On'; \
+        echo 'MaxKeepAliveRequests 100'; \
+        echo 'KeepAliveTimeout 5'; \
         echo '<Directory /var/www/html/public>'; \
         echo '    Options -Indexes +FollowSymLinks'; \
         echo '    AllowOverride All'; \
         echo '    Require all granted'; \
         echo '    <FilesMatch "\.(jpg|jpeg|png|webp|gif|svg|css|js|ico|woff2)$">'; \
-        echo '        Header set Cache-Control "public, max-age=604800"'; \
+        echo '        Header set Cache-Control "public, max-age=31536000, immutable"'; \
         echo '    </FilesMatch>'; \
         echo '</Directory>'; \
         echo '<IfModule mod_deflate.c>'; \
-        echo '    AddOutputFilterByType DEFLATE text/html text/plain text/css application/javascript text/javascript application/json image/svg+xml'; \
+        echo '    AddOutputFilterByType DEFLATE text/html text/plain text/css application/javascript text/javascript application/json image/svg+xml application/xml'; \
         echo '</IfModule>'; \
     } > /etc/apache2/conf-available/guestlink.conf \
     && a2enconf guestlink
@@ -78,7 +84,9 @@ RUN mkdir -p \
         public/uploads/maintenance \
         public/uploads/menu \
     && rm -f bootstrap/cache/*.php storage/tunnel.log \
-    && composer dump-autoload --optimize --no-dev \
+    && composer dump-autoload --optimize --classmap-authoritative --no-dev \
+    && php artisan view:cache \
+    && php artisan event:cache \
     && chown -R www-data:www-data storage bootstrap/cache database public/uploads \
     && chmod -R 775 storage bootstrap/cache database public/uploads
 
