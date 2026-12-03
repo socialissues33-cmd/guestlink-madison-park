@@ -2725,6 +2725,11 @@ html body .nav-badge {
     line-height: 1 !important;
     flex-shrink: 0 !important;
 }
+html body .nav-badge.d-none,
+html.sidebar-collapsed body .nav-badge.d-none,
+html body .mobile-nav-badge.d-none {
+    display: none !important;
+}
 
 /* Live Property Status Strip + Single-Row User Dock */
 html body .sidebar-footer {
