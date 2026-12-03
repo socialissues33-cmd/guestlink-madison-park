@@ -3731,28 +3731,37 @@ html[data-theme="light"] body .cart-drawer-stepper button:first-child {
     color: #334155 !important;
 }
 @media (min-width: 768px) {
+    html body:has(.mp-shell) {
+        padding: 1.15rem 1rem 0 !important;
+    }
+    html body .mp-shell {
+        border-bottom-left-radius: 0 !important;
+        border-bottom-right-radius: 0 !important;
+        border-bottom: none !important;
+        min-height: calc(100dvh - 1.15rem) !important;
+    }
     html body nav[aria-label="Guest navigation"].fixed.bottom-0 {
-        bottom: 1.15rem !important;
-        border-bottom-left-radius: 25px !important;
-        border-bottom-right-radius: 25px !important;
+        bottom: 0 !important;
+        border-radius: 0 !important;
         border-left: 1px solid rgba(201, 162, 74, 0.24) !important;
         border-right: 1px solid rgba(201, 162, 74, 0.24) !important;
-        border-bottom: 1px solid rgba(201, 162, 74, 0.24) !important;
+        border-bottom: none !important;
     }
     html[data-theme="light"] body nav[aria-label="Guest navigation"].fixed.bottom-0 {
         border-left-color: #D4CFC2 !important;
         border-right-color: #D4CFC2 !important;
-        border-bottom-color: #D4CFC2 !important;
     }
     html body #floatingCartBar {
-        bottom: calc(1.15rem + 98px) !important;
+        bottom: 98px !important;
     }
     html body #cartBottomSheet,
     html body #aiConciergeDrawer {
-        bottom: 1.15rem !important;
-        border-radius: 24px !important;
-        border: 1px solid var(--mp-line-strong) !important;
-        max-height: calc(88dvh - 2.3rem) !important;
+        bottom: 0 !important;
+        border-radius: 24px 24px 0 0 !important;
+        border-left: 1px solid var(--mp-line-strong) !important;
+        border-right: 1px solid var(--mp-line-strong) !important;
+        border-top: 1px solid var(--mp-line-strong) !important;
+        max-height: 88dvh !important;
     }
 }
 
