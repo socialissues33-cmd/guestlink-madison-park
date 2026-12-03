@@ -99,8 +99,8 @@
 
     <div class="px-4 pt-3.5 space-y-4">
 
-        {{-- Compact Header + Integrated Reference Lookup --}}
-        <section class="mp-surface p-4 space-y-3">
+        {{-- Clean Compact Header with Optional Reference Lookup Toggle --}}
+        <section class="mp-surface p-4 space-y-2.5">
             <div class="flex items-center justify-between gap-2">
                 <div class="min-w-0">
                     <p class="mp-eyebrow !text-[10px]">Room {{ $room->room_number }} &middot; Live Updates</p>
@@ -108,15 +108,24 @@
                         Order &amp; Request Tracker
                     </h1>
                 </div>
-                <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] bg-emerald-500/10 border border-emerald-500/25 text-emerald-300 shrink-0">
-                    <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
-                    Live Sync
-                </span>
+                <div class="flex items-center gap-1.5 shrink-0">
+                    <button type="button" id="btnToggleRefLookup"
+                            onclick="const f=document.getElementById('refLookupForm'); f.classList.toggle('hidden'); if(!f.classList.contains('hidden')) document.getElementById('refSearchInput').focus();"
+                            title="Search by reference code" aria-label="Search by reference code"
+                            class="h-7 px-2.5 rounded-full text-[11px] font-medium bg-white/[0.04] border border-[color:var(--mp-hairline-md)] text-[#C8C2B5] hover:border-[color:var(--mp-line-strong)] hover:text-[color:var(--mp-gold-bright)] inline-flex items-center gap-1 transition-colors cursor-pointer">
+                        <i class="bi bi-search text-[10px]"></i>
+                        <span>Ref</span>
+                    </button>
+                    <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] bg-emerald-500/10 border border-emerald-500/25 text-emerald-300">
+                        <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+                        Live
+                    </span>
+                </div>
             </div>
 
-            <form method="GET" action="{{ route('guest.track', $token) }}" class="flex gap-2">
+            <form id="refLookupForm" method="GET" action="{{ route('guest.track', $token) }}" class="hidden flex gap-2 pt-1">
                 <input type="text" id="refSearchInput" name="ref" value="{{ $refNumber }}"
-                       placeholder="Enter REQ-... or ORD-... reference"
+                       placeholder="Enter REQ-... or ORD-... code"
                        aria-label="Reference Number"
                        class="mp-input flex-1 !py-2 !px-3 !text-xs font-mono uppercase">
                 <button type="submit" class="mp-btn !min-h-[38px] !px-3.5 !py-1.5 !text-xs shrink-0">
@@ -126,7 +135,7 @@
             </form>
         </section>
 
-        {{-- Clean 3-Tab Organizer (Zero Endless Scrolling, Mobile-Fit) --}}
+        {{-- Clean 3-Tab Organizer (Plain-English Labels) --}}
         <div class="track-tab-bar" role="tablist" aria-label="Tracker sections">
             <button type="button" id="tabBtn-status" role="tab" onclick="switchTrackTab('status')"
                     class="track-tab-btn {{ $defaultTrackTab === 'status' ? 'is-active' : '' }}">
@@ -144,7 +153,7 @@
             <button type="button" id="tabBtn-history" role="tab" onclick="switchTrackTab('history')"
                     class="track-tab-btn {{ $defaultTrackTab === 'history' ? 'is-active' : '' }}">
                 <i class="bi bi-receipt track-tab-icon shrink-0"></i>
-                <span class="truncate">History</span>
+                <span class="truncate">All Activity</span>
                 @if($totalHistoryCount > 0)
                 <span class="track-tab-count mp-num">{{ $totalHistoryCount }}</span>
                 @endif
@@ -152,7 +161,47 @@
         </div>
 
         {{-- TAB PANEL 1: LIVE STATUS --}}
-        <div id="trackPanel-status" class="space-y-4 {{ $defaultTrackTab === 'status' ? '' : 'hidden' }}">
+        <div id="trackPanel-status" class="space-y-3.5 {{ $defaultTrackTab === 'status' ? '' : 'hidden' }}">
+
+        {{-- Plain-English Active Ticket Switcher (Top of Live Status — Zero Cryptic Codes) --}}
+        @if($totalHistoryCount > 1)
+        <div class="space-y-1.5">
+            <div class="flex items-center justify-between px-0.5">
+                <span class="mp-label !mb-0">Tap to Switch Order or Request</span>
+                <button type="button" onclick="switchTrackTab('history')" class="text-[11px] font-medium text-[color:var(--mp-gold-bright)] hover:underline cursor-pointer">See all ({{ $totalHistoryCount }}) &rarr;</button>
+            </div>
+            <div class="flex gap-2 overflow-x-auto no-scrollbar pb-0.5">
+                @foreach(($recentOrders ?? collect([]))->take(5) as $swOrd)
+                @php
+                    $firstDish = $swOrd->orderItems?->first()?->foodItem?->name;
+                    $itemCountSw = $swOrd->orderItems?->sum('quantity') ?? 0;
+                    $swOrdLabel = $firstDish
+                        ? \Illuminate\Support\Str::limit($firstDish, 16) . ($itemCountSw > 1 ? ' +' . ($itemCountSw - 1) : '')
+                        : 'Dining · ₱' . number_format($swOrd->total_amount, 0);
+                @endphp
+                <a href="{{ route('guest.track', ['token' => $token, 'ref' => $swOrd->reference_number]) }}"
+                   class="mp-chip shrink-0 {{ $refNumber === $swOrd->reference_number ? 'is-active' : '' }}">
+                    <i class="bi bi-cup-hot"></i>
+                    <span>{{ $swOrdLabel }}</span>
+                    <span class="text-[10px] opacity-75 mp-num">₱{{ number_format($swOrd->total_amount, 0) }}</span>
+                </a>
+                @endforeach
+                @foreach(($recentRequests ?? collect([]))->take(5) as $swReq)
+                @php
+                    $isSwEvt = method_exists($swReq, 'isEventInquiry') && $swReq->isEventInquiry();
+                    $swReqLabel = $isSwEvt
+                        ? 'Event Hold'
+                        : ($swReq->category?->name ?? \Illuminate\Support\Str::limit($swReq->description, 18));
+                @endphp
+                <a href="{{ route('guest.track', ['token' => $token, 'ref' => $swReq->reference_number]) }}"
+                   class="mp-chip shrink-0 {{ $refNumber === $swReq->reference_number ? 'is-active' : '' }}">
+                    <i class="bi {{ $isSwEvt ? 'bi-calendar-event' : ($swReq->type === 'maintenance' ? 'bi-wrench-adjustable' : 'bi-bell') }}"></i>
+                    <span>{{ \Illuminate\Support\Str::limit($swReqLabel, 20) }}</span>
+                </a>
+                @endforeach
+            </div>
+        </div>
+        @endif
 
         {{-- Active Ticket Tracked Display --}}
         @if($refNumber)
@@ -207,29 +256,45 @@
                     $progressPct = ($currentIdx / (count($statusOrder) - 1)) * 100;
                 @endphp
 
-                <div class="py-1 px-1">
-                    <div class="relative flex items-center justify-between">
-                        <div class="absolute left-5 right-5 top-4 h-[2px] bg-white/10"></div>
+                <div class="py-1 px-0.5">
+                    <div class="relative grid grid-cols-4 items-start">
+                        <div class="absolute left-[12.5%] right-[12.5%] top-4 h-[2px] bg-white/10"></div>
                         <div id="liveRequestProgressBar"
-                             class="absolute left-5 top-4 h-[2px] transition-all duration-500"
-                             style="width: calc((100% - 2.5rem) * {{ $progressPct / 100 }}); background: var(--mp-gold);"></div>
+                             class="absolute left-[12.5%] top-4 h-[2px] transition-all duration-500"
+                             style="width: calc(75% * {{ $progressPct / 100 }}); background: var(--mp-gold);"></div>
 
                         @foreach($reqSteps as $key => $step)
                         @php
                             $stepIdx = array_search($key, $statusOrder);
                             $nodeClass = $stepIdx < $currentIdx ? 'completed' : ($stepIdx === $currentIdx ? 'current' : 'upcoming');
                         @endphp
-                        <div class="tracker-step relative z-10 flex flex-col items-center" data-step="{{ $key }}">
+                        <div class="tracker-step relative z-10 flex flex-col items-center text-center px-0.5" data-step="{{ $key }}">
                             <div class="step-node {{ $nodeClass }} w-8 h-8 rounded-full border flex items-center justify-center text-xs transition-all duration-300">
                                 <i class="bi {{ $stepIdx < $currentIdx ? 'bi-check-lg' : $step['icon'] }}"></i>
                             </div>
-                            <span class="text-[11px] mt-1.5 {{ $stepIdx <= $currentIdx ? 'text-[#F6F1E7] font-medium' : 'text-[#6E7788]' }}">
+                            <span class="text-[10.5px] leading-tight mt-1.5 {{ $stepIdx <= $currentIdx ? 'text-[#F6F1E7] font-medium' : 'text-[#6E7788]' }}">
                                 {{ $step['label'] }}
                             </span>
                         </div>
                         @endforeach
                     </div>
                 </div>
+
+                @php
+                    $reqNextStepHint = match($request_->status) {
+                        'pending'     => 'Request received — Front Desk is reviewing and dispatching the right team.',
+                        'assigned'    => 'A team member has been assigned and will head to Room ' . $room->room_number . ' shortly.',
+                        'in_progress' => 'Our team is actively working on your request right now.',
+                        'resolved', 'closed' => 'Completed! Please rate our service below or message Front Desk if you need anything else.',
+                        default       => 'Live updates will appear here automatically.',
+                    };
+                @endphp
+                @if(!$isEventReq)
+                <div class="px-3.5 py-2.5 rounded-xl bg-white/[0.03] border border-[color:var(--mp-hairline)] text-xs text-[#C8C2B5] flex items-start gap-2 leading-relaxed">
+                    <i class="bi bi-info-circle text-[color:var(--mp-gold)] mt-0.5 shrink-0"></i>
+                    <span>{{ $reqNextStepHint }}</span>
+                </div>
+                @endif
 
                 @if($isEventReq && !in_array($request_->status, ['resolved', 'closed'], true))
                 <div class="mp-note">
@@ -285,16 +350,24 @@
                     @endif
                 </div>
 
-                {{-- Guest Self-Cancel Request (while pending or assigned) --}}
-                @if(in_array($request_->status, ['pending', 'assigned'], true))
-                <form method="POST" action="{{ route('guest.requests.cancel', ['token' => $token, 'ref' => $request_->reference_number]) }}"
-                      onsubmit="return confirm('Cancel request {{ $request_->reference_number }}? This will close the ticket.');">
-                    @csrf
-                    <button type="submit" class="w-full py-2.5 rounded-xl border border-red-400/30 bg-red-500/10 text-red-300 text-xs font-semibold hover:bg-red-500/20 transition">
-                        <i class="bi bi-x-circle mr-1"></i> Cancel This Request
+                {{-- Quick Action Row: Message Front Desk + Optional Cancel --}}
+                <div class="flex items-center gap-2 pt-1">
+                    <button type="button" onclick="switchTrackTab('chat')"
+                            class="mp-btn-ghost flex-1 !min-h-[40px] !py-2 !px-3 !text-xs">
+                        <i class="bi bi-chat-dots"></i>
+                        <span>Message Front Desk</span>
                     </button>
-                </form>
-                @endif
+                    @if(in_array($request_->status, ['pending', 'assigned'], true))
+                    <form method="POST" action="{{ route('guest.requests.cancel', ['token' => $token, 'ref' => $request_->reference_number]) }}"
+                          onsubmit="return confirm('Cancel request {{ $request_->reference_number }}? This will close the ticket.');" class="shrink-0">
+                        @csrf
+                        <button type="submit" class="h-[40px] px-3.5 rounded-xl border border-red-400/30 bg-red-500/10 text-red-300 text-xs font-semibold hover:bg-red-500/20 transition cursor-pointer inline-flex items-center gap-1">
+                            <i class="bi bi-x-circle"></i>
+                            <span>Cancel</span>
+                        </button>
+                    </form>
+                    @endif
+                </div>
 
                 {{-- Guest Satisfaction Rating (when resolved/closed) --}}
                 @if(in_array($request_->status, ['resolved', 'closed'], true))
@@ -400,22 +473,22 @@
                 @endphp
 
                 <div class="py-1 px-0.5">
-                    <div class="relative flex items-center justify-between">
-                        <div class="absolute left-4 right-4 top-3.5 h-[2px] bg-white/10"></div>
+                    <div class="relative grid grid-cols-5 items-start">
+                        <div class="absolute left-[10%] right-[10%] top-3.5 h-[2px] bg-white/10"></div>
                         <div id="liveOrderProgressBar"
-                             class="absolute left-4 top-3.5 h-[2px] transition-all duration-500"
-                             style="width: calc((100% - 2rem) * {{ $ordPct / 100 }}); background: var(--mp-gold);"></div>
+                             class="absolute left-[10%] top-3.5 h-[2px] transition-all duration-500"
+                             style="width: calc(80% * {{ $ordPct / 100 }}); background: var(--mp-gold);"></div>
 
                         @foreach($orderSteps as $key => $step)
                         @php
                             $stepIdx = array_search($key, $ordStatusOrder);
                             $nodeClass = $stepIdx < $ordIdx ? 'completed' : ($stepIdx === $ordIdx ? 'current' : 'upcoming');
                         @endphp
-                        <div class="tracker-step relative z-10 flex flex-col items-center" data-order-step="{{ $key }}">
+                        <div class="tracker-step relative z-10 flex flex-col items-center text-center px-0.5" data-order-step="{{ $key }}">
                             <div class="step-node {{ $nodeClass }} w-7 h-7 rounded-full border flex items-center justify-center text-[11px] transition-all duration-300">
                                 <i class="bi {{ $stepIdx < $ordIdx ? 'bi-check-lg' : $step['icon'] }}"></i>
                             </div>
-                            <span class="text-[11px] mt-1.5 {{ $stepIdx <= $ordIdx ? 'text-[#F6F1E7] font-medium' : 'text-[#6E7788]' }}">
+                            <span class="text-[10.5px] leading-tight mt-1.5 {{ $stepIdx <= $ordIdx ? 'text-[#F6F1E7] font-medium' : 'text-[#6E7788]' }}">
                                 {{ $step['label'] }}
                             </span>
                         </div>
@@ -423,17 +496,36 @@
                     </div>
                 </div>
 
+                @php
+                    $orderNextStepHint = match($order->status) {
+                        'pending'   => 'Order received — waiting for Times Square Kitchen to confirm (usually 2–3 mins).',
+                        'confirmed' => 'Kitchen confirmed your order and queued it for our chefs.',
+                        'preparing' => 'Our chefs are freshly cooking your dishes now (~15–20 mins).',
+                        'ready'     => $isDineInOrder
+                            ? 'Ready! Please head down to Times Square Restaurant (Ground Floor).'
+                            : 'Ready and on the way to Room ' . $room->room_number . '!',
+                        'delivered' => 'Delivered! We hope you enjoyed your meal from Times Square Restaurant.',
+                        'cancelled' => 'This order was cancelled.',
+                        default     => 'Live updates from Times Square Kitchen appear automatically.',
+                    };
+                @endphp
+                <div class="px-3.5 py-2.5 rounded-xl bg-white/[0.03] border border-[color:var(--mp-hairline)] text-xs text-[#C8C2B5] flex items-start gap-2 leading-relaxed">
+                    <i class="bi bi-clock-history text-[color:var(--mp-gold)] mt-0.5 shrink-0"></i>
+                    <span>{{ $orderNextStepHint }}</span>
+                </div>
+
                 {{-- Order Items Breakdown --}}
                 <div class="p-3.5 rounded-xl bg-[#080C14]/85 border border-[color:var(--mp-hairline)] space-y-2.5">
-                    <div class="mp-label !mb-0">Order Folio</div>
+                    <div class="mp-label !mb-0">Order Summary</div>
                     @if(!empty($order->orderItems))
                     <div class="space-y-2 text-xs">
                         @foreach($order->orderItems as $item)
                         <div class="flex items-center justify-between gap-2">
-                            <span class="text-[#E7E2D7]">
-                                {{ $item->foodItem->name ?? 'Dish' }} <span class="text-[#8C94A4] text-[11px] ml-1 mp-num">&times; {{ $item->quantity }}</span>
+                            <span class="text-[#E7E2D7] min-w-0 truncate">
+                                <strong class="text-[color:var(--mp-gold-bright)] mp-num mr-1">{{ $item->quantity }}&times;</strong>
+                                {{ $item->foodItem->name ?? 'Dish' }}
                             </span>
-                            <span class="text-[color:var(--mp-gold-bright)] font-medium mp-num">₱{{ number_format($item->subtotal, 2) }}</span>
+                            <span class="text-[color:var(--mp-gold-bright)] font-medium mp-num shrink-0">₱{{ number_format($item->subtotal, 2) }}</span>
                         </div>
                         @endforeach
                     </div>
@@ -444,16 +536,24 @@
                     </div>
                 </div>
 
-                {{-- Guest Self-Cancel (only while order is still pending) --}}
-                @if($order->status === 'pending')
-                <form method="POST" action="{{ route('guest.food.cancel', ['token' => $token, 'ref' => $order->reference_number]) }}"
-                      onsubmit="return confirm('Cancel order {{ $order->reference_number }}? This cannot be undone.');">
-                    @csrf
-                    <button type="submit" class="w-full py-2.5 rounded-xl border border-red-400/30 bg-red-500/10 text-red-300 text-xs font-semibold hover:bg-red-500/20 transition">
-                        <i class="bi bi-x-circle mr-1"></i> Cancel Pending Order
+                {{-- Quick Action Row: Help/Chat + Cancel (only while pending) --}}
+                <div class="flex items-center gap-2 pt-0.5">
+                    <button type="button" onclick="switchTrackTab('chat')"
+                            class="mp-btn-ghost flex-1 !min-h-[40px] !py-2 !px-3 !text-xs">
+                        <i class="bi bi-chat-dots"></i>
+                        <span>Ask About Order</span>
                     </button>
-                </form>
-                @endif
+                    @if($order->status === 'pending')
+                    <form method="POST" action="{{ route('guest.food.cancel', ['token' => $token, 'ref' => $order->reference_number]) }}"
+                          onsubmit="return confirm('Cancel order {{ $order->reference_number }}? This cannot be undone.');" class="shrink-0">
+                        @csrf
+                        <button type="submit" class="h-[40px] px-3.5 rounded-xl border border-red-400/30 bg-red-500/10 text-red-300 text-xs font-semibold hover:bg-red-500/20 transition cursor-pointer inline-flex items-center gap-1">
+                            <i class="bi bi-x-circle"></i>
+                            <span>Cancel</span>
+                        </button>
+                    </form>
+                    @endif
+                </div>
 
                 {{-- Guest Manual Touch to Confirm Order Received (when Ready for Delivery / Dine-In) --}}
                 @if($order->status === 'ready')
@@ -522,31 +622,6 @@
             </div>
         @endif
 
-        {{-- Quick Switcher Strip for Other Room Activity --}}
-        @if($totalHistoryCount > 1)
-        <div class="space-y-2">
-            <div class="flex items-center justify-between px-0.5">
-                <span class="mp-label !mb-0">Switch Active Ticket</span>
-                <button type="button" onclick="switchTrackTab('history')" class="text-[11px] text-[color:var(--mp-gold-bright)] hover:underline">View all &rarr;</button>
-            </div>
-            <div class="flex gap-2 overflow-x-auto no-scrollbar pb-1">
-                @foreach(($recentOrders ?? collect([]))->take(4) as $swOrd)
-                <a href="{{ route('guest.track', ['token' => $token, 'ref' => $swOrd->reference_number]) }}"
-                   class="mp-chip shrink-0 {{ $refNumber === $swOrd->reference_number ? 'is-active' : '' }}">
-                    <i class="bi bi-cup-hot"></i>
-                    <span class="font-mono text-[11px]">{{ $swOrd->reference_number }}</span>
-                </a>
-                @endforeach
-                @foreach(($recentRequests ?? collect([]))->take(4) as $swReq)
-                <a href="{{ route('guest.track', ['token' => $token, 'ref' => $swReq->reference_number]) }}"
-                   class="mp-chip shrink-0 {{ $refNumber === $swReq->reference_number ? 'is-active' : '' }}">
-                    <i class="bi {{ $swReq->type === 'maintenance' ? 'bi-wrench-adjustable' : 'bi-bell' }}"></i>
-                    <span class="font-mono text-[11px]">{{ $swReq->reference_number }}</span>
-                </a>
-                @endforeach
-            </div>
-        </div>
-        @endif
         </div>{{-- /trackPanel-status --}}
 
         {{-- TAB PANEL 2: FRONT DESK & MADI AI CHAT --}}

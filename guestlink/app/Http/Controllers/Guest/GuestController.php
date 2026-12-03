@@ -915,13 +915,15 @@ class GuestController extends Controller
             try {
                 $stayStart = $room->checked_in_at;
 
-                $recentRequests = ServiceRequest::where('room_id', $room->id)
+                $recentRequests = ServiceRequest::with('category')
+                    ->where('room_id', $room->id)
                     ->when($stayStart, fn($q) => $q->where('created_at', '>=', $stayStart))
                     ->latest()
                     ->take(5)
                     ->get();
 
-                $recentOrders = FoodOrder::where('room_id', $room->id)
+                $recentOrders = FoodOrder::with('orderItems.foodItem')
+                    ->where('room_id', $room->id)
                     ->when($stayStart, fn($q) => $q->where('created_at', '>=', $stayStart))
                     ->latest()
                     ->take(5)
