@@ -131,6 +131,13 @@
                                 <span style="color:var(--muted);"><i class="bi bi-door-open me-1"></i>Room Delivery</span>
                             @endif
                         </div>
+                        @if($order->scheduled_label)
+                        <div style="font-size:0.68rem; margin-top:3px;">
+                            <span class="badge" style="background:rgba(56,189,248,0.16); color:#7dd3fc; border:1px solid rgba(56,189,248,0.38); font-weight:600; font-size:0.66rem;">
+                                <i class="bi bi-calendar2-check me-1"></i>{{ $order->scheduled_label }}
+                            </span>
+                        </div>
+                        @endif
                     </td>
                     <td class="d-none d-xxl-table-cell" style="font-size:0.8rem; color:#fff; max-width:110px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
                         {{ $order->guest_name ?? 'In-House Guest' }}

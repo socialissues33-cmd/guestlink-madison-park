@@ -610,6 +610,9 @@ class GuestController extends Controller
             'guest_name'       => 'nullable|string|max:100',
             'dining_mode'      => 'nullable|in:room_delivery,dine_in',
             'payment_method'   => 'nullable|in:pay_on_arrival,charge_to_room',
+            'schedule_mode'    => 'nullable|in:asap,scheduled',
+            'schedule_date'    => 'nullable|in:today,tomorrow',
+            'schedule_time'    => 'nullable|date_format:H:i',
             'notes'            => 'nullable|string|max:500',
             'items'            => 'required|array|min:1',
             'items.*.id'       => $isLive
@@ -622,10 +625,36 @@ class GuestController extends Controller
 
         $diningMode    = $validated['dining_mode'] ?? 'room_delivery';
         $paymentMethod = $validated['payment_method'] ?? 'charge_to_room';
+        $scheduledFor  = null;
+
+        if (($validated['schedule_mode'] ?? 'asap') === 'scheduled') {
+            $schedDate = ($validated['schedule_date'] ?? 'today') === 'tomorrow'
+                ? now()->addDay()->toDateString()
+                : now()->toDateString();
+            $schedTime = $validated['schedule_time'] ?? '12:00';
+            $parsed    = \Carbon\Carbon::createFromFormat('Y-m-d H:i', "{$schedDate} {$schedTime}");
+
+            $hourFloat = $parsed->hour + ($parsed->minute / 60);
+            if ($hourFloat < 6.0 || $hourFloat > 23.0) {
+                $msg = 'Scheduled dining is available during Times Square Restaurant hours (6:00 AM – 11:00 PM).';
+                return $request->expectsJson()
+                    ? response()->json(['success' => false, 'error' => $msg, 'message' => $msg], 422)
+                    : back()->withInput()->with('error', $msg);
+            }
+
+            if ($parsed->lte(now()->addMinutes(10))) {
+                $msg = 'Selected time has already passed or is too soon. Please pick a later time or select Tomorrow.';
+                return $request->expectsJson()
+                    ? response()->json(['success' => false, 'error' => $msg, 'message' => $msg], 422)
+                    : back()->withInput()->with('error', $msg);
+            }
+
+            $scheduledFor = $parsed;
+        }
 
         if ($isLive) {
             try {
-                $order = DB::transaction(function () use ($validated, $room, $diningMode, $paymentMethod) {
+                $order = DB::transaction(function () use ($validated, $room, $diningMode, $paymentMethod, $scheduledFor) {
                     $foodItems = FoodItem::whereIn('id', collect($validated['items'])->pluck('id')->map(fn($id) => (int) $id))
                         ->get()
                         ->keyBy('id');
@@ -657,6 +686,7 @@ class GuestController extends Controller
                         'guest_name'     => $validated['guest_name'] ?? 'Guest',
                         'dining_mode'    => $diningMode,
                         'payment_method' => $paymentMethod,
+                        'scheduled_for'  => $scheduledFor,
                         'notes'          => $validated['notes'] ?? null,
                         'total_amount'   => $total,
                         'status'         => 'pending',
@@ -666,19 +696,22 @@ class GuestController extends Controller
                         $order->orderItems()->create($itemData);
                     }
 
+                    $scheduleNote = $order->scheduled_label ? " · Scheduled: {$order->scheduled_label}" : ' · ASAP';
+
                     // Initial null -> pending audit entry, atomic with the order itself
                     $order->statusLogs()->create([
                         'from_status' => null,
                         'to_status'   => 'pending',
-                        'notes'       => "Food order placed by guest ({$order->dining_mode_label} · {$order->payment_method_label}).",
+                        'notes'       => "Food order placed by guest ({$order->dining_mode_label} · {$order->payment_method_label}{$scheduleNote}).",
                         'changed_by'  => null,
                     ]);
 
                     return $order;
                 });
 
+                $schedMsg = $order->scheduled_label ? " · Scheduled for {$order->scheduled_label}" : '';
                 return redirect()->route('guest.track', ['token' => $token, 'ref' => $order->reference_number])
-                    ->with('success', "Food order placed ({$order->dining_mode_label} · {$order->payment_method_label})! Reference: {$order->reference_number}");
+                    ->with('success', "Food order placed ({$order->dining_mode_label} · {$order->payment_method_label}{$schedMsg})! Reference: {$order->reference_number}");
             } catch (\Throwable $e) {
                 Log::error('Failed to store food order: ' . $e->getMessage(), ['exception' => $e]);
                 // Failover to mock order flow

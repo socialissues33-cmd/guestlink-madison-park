@@ -136,6 +136,27 @@
                 </div>
             </div>
 
+            {{-- Scheduled Meal Callout Banner (Prevents Early Cooking) --}}
+            @if($foodOrder->scheduled_label)
+            <div class="p-3 mb-3 rounded-3 d-flex align-items-center justify-content-between flex-wrap gap-2"
+                 style="background:rgba(56,189,248,0.12); border:1px solid rgba(56,189,248,0.38); color:#bae6fd;">
+                <div class="d-flex align-items-center gap-2">
+                    <i class="bi bi-calendar2-check-fill" style="color:#38bdf8; font-size:1.1rem;"></i>
+                    <div>
+                        <div style="font-size:0.7rem; font-weight:700; text-transform:uppercase; letter-spacing:0.9px; color:#7dd3fc;">
+                            Scheduled Advance Order — Hold Until Meal Time
+                        </div>
+                        <div style="font-size:0.92rem; font-weight:700; color:#fff;">
+                            Requested for {{ $foodOrder->scheduled_label }} ({{ $foodOrder->scheduled_for->format('M d, Y \a\t g:i A') }})
+                        </div>
+                    </div>
+                </div>
+                <span class="badge" style="background:rgba(56,189,248,0.22); color:#e0f2fe; border:1px solid rgba(56,189,248,0.45); font-size:0.72rem;">
+                    Advance Pre-Order
+                </span>
+            </div>
+            @endif
+
             {{-- Special Instructions Callout --}}
             @if($foodOrder->notes)
             <div class="p-3 mb-3 rounded-3" style="background:rgba(245,158,11,0.12); border:1px solid rgba(245,158,11,0.35); color:#fde68a;">

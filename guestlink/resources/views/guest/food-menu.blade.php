@@ -261,6 +261,80 @@
                 </div>
             </div>
 
+            {{-- 1B. Meal Schedule Selector (ASAP vs. Schedule for Breakfast / Lunch / Dinner) --}}
+            <div>
+                <div class="flex items-center justify-between mb-1.5">
+                    <label class="mp-label !mb-0">When Would You Like It?</label>
+                    <span class="text-[11px] text-[#7D8696]">Now or Later</span>
+                </div>
+                <div class="grid grid-cols-2 gap-2">
+                    <label class="cursor-pointer">
+                        <input type="radio" name="schedule_mode" value="asap" class="sr-only peer" checked onchange="syncOrderPreferences()">
+                        <div class="h-full p-2.5 rounded-xl border border-[color:var(--mp-hairline-md)] bg-white/[0.025] peer-checked:border-[color:var(--mp-gold)] peer-checked:bg-[rgba(201,162,74,0.12)] transition">
+                            <div class="flex items-center gap-1.5 text-xs font-semibold text-[#F6F1E7]">
+                                <i class="bi bi-lightning-charge text-[color:var(--mp-gold-bright)]"></i>
+                                <span>Order Now</span>
+                            </div>
+                            <p class="text-[11px] text-[#8C94A4] mt-0.5 leading-snug">Prepare right away (~25m)</p>
+                        </div>
+                    </label>
+                    <label class="cursor-pointer">
+                        <input type="radio" name="schedule_mode" value="scheduled" class="sr-only peer" onchange="syncOrderPreferences()">
+                        <div class="h-full p-2.5 rounded-xl border border-[color:var(--mp-hairline-md)] bg-white/[0.025] peer-checked:border-[color:var(--mp-gold)] peer-checked:bg-[rgba(201,162,74,0.12)] transition">
+                            <div class="flex items-center gap-1.5 text-xs font-semibold text-[#F6F1E7]">
+                                <i class="bi bi-calendar2-check text-[color:var(--mp-gold-bright)]"></i>
+                                <span>Schedule Later</span>
+                            </div>
+                            <p class="text-[11px] text-[#8C94A4] mt-0.5 leading-snug">Plan Lunch, Dinner &amp; more</p>
+                        </div>
+                    </label>
+                </div>
+
+                {{-- Expandable Meal Slot & Time Picker --}}
+                <div id="schedulePickerPanel" class="hidden mt-2.5 p-3 rounded-xl bg-white/[0.025] border border-[color:var(--mp-line)] space-y-2.5">
+                    <div class="grid grid-cols-2 gap-1.5">
+                        <label class="cursor-pointer">
+                            <input type="radio" name="schedule_date" id="schedDateToday" value="today" class="sr-only peer" checked onchange="syncOrderPreferences()">
+                            <div class="py-1.5 px-2.5 rounded-lg text-center text-[11px] font-semibold border border-[color:var(--mp-hairline-md)] bg-white/[0.02] text-[#A8A397] peer-checked:border-[color:var(--mp-gold)] peer-checked:bg-[rgba(201,162,74,0.16)] peer-checked:text-[color:var(--mp-gold-bright)] transition">
+                                Today
+                            </div>
+                        </label>
+                        <label class="cursor-pointer">
+                            <input type="radio" name="schedule_date" id="schedDateTomorrow" value="tomorrow" class="sr-only peer" onchange="syncOrderPreferences()">
+                            <div class="py-1.5 px-2.5 rounded-lg text-center text-[11px] font-semibold border border-[color:var(--mp-hairline-md)] bg-white/[0.02] text-[#A8A397] peer-checked:border-[color:var(--mp-gold)] peer-checked:bg-[rgba(201,162,74,0.16)] peer-checked:text-[color:var(--mp-gold-bright)] transition">
+                                Tomorrow
+                            </div>
+                        </label>
+                    </div>
+
+                    <div>
+                        <div class="text-[10.5px] text-[#8C94A4] mb-1.5">Quick meal presets</div>
+                        <div class="grid grid-cols-2 gap-1.5">
+                            <button type="button" onclick="pickMealPreset('08:00', this)" class="meal-preset-btn mp-chip justify-center !text-[11px] !py-1.5 !px-2">
+                                <i class="bi bi-sunrise"></i> Breakfast · 8:00 AM
+                            </button>
+                            <button type="button" onclick="pickMealPreset('12:00', this)" class="meal-preset-btn mp-chip justify-center !text-[11px] !py-1.5 !px-2">
+                                <i class="bi bi-sun"></i> Lunch · 12:00 PM
+                            </button>
+                            <button type="button" onclick="pickMealPreset('15:30', this)" class="meal-preset-btn mp-chip justify-center !text-[11px] !py-1.5 !px-2">
+                                <i class="bi bi-cup-straw"></i> Snacks · 3:30 PM
+                            </button>
+                            <button type="button" onclick="pickMealPreset('19:00', this)" class="meal-preset-btn mp-chip justify-center !text-[11px] !py-1.5 !px-2">
+                                <i class="bi bi-moon-stars"></i> Dinner · 7:00 PM
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="flex items-center justify-between gap-2 pt-0.5">
+                        <label for="scheduleTimeInput" class="text-[11px] text-[#A8A397] font-medium shrink-0">Exact Time (6AM–11PM)</label>
+                        <input type="time" name="schedule_time" id="scheduleTimeInput" value="19:00" min="06:00" max="23:00"
+                               onchange="syncOrderPreferences()"
+                               class="mp-input !w-auto !py-1.5 !px-2.5 !text-xs font-mono">
+                    </div>
+                    <p id="scheduleHelperNote" class="text-[10.5px] text-[color:var(--mp-gold-bright)] leading-snug m-0"></p>
+                </div>
+            </div>
+
             {{-- 2. Payment Method Selector (Mid-scale hotel default: Pay on Delivery / Cashier) --}}
             <div>
                 <div class="flex items-center justify-between mb-1.5">
@@ -651,12 +725,60 @@ document.querySelectorAll('.instruction-chip').forEach(chip => {
     });
 });
 
+function formatTime12h(hhmm) {
+    if (!hhmm || !hhmm.includes(':')) return '';
+    const [hRaw, mRaw] = hhmm.split(':');
+    const h = parseInt(hRaw, 10);
+    const m = parseInt(mRaw, 10);
+    if (isNaN(h) || isNaN(m)) return hhmm;
+    const ampm = h >= 12 ? 'PM' : 'AM';
+    const h12 = h % 12 === 0 ? 12 : h % 12;
+    return `${h12}:${String(m).padStart(2, '0')} ${ampm}`;
+}
+
+function pickMealPreset(hhmm, btn) {
+    const timeInput = document.getElementById('scheduleTimeInput');
+    const todayRadio = document.getElementById('schedDateToday');
+    const tomorrowRadio = document.getElementById('schedDateTomorrow');
+    if (timeInput) timeInput.value = hhmm;
+
+    const now = new Date();
+    const [h, m] = hhmm.split(':').map(Number);
+    const candidate = new Date(now.getFullYear(), now.getMonth(), now.getDate(), h, m, 0);
+    if (candidate.getTime() <= now.getTime() + 15 * 60000) {
+        if (tomorrowRadio) tomorrowRadio.checked = true;
+    } else {
+        if (todayRadio) todayRadio.checked = true;
+    }
+
+    document.querySelectorAll('.meal-preset-btn').forEach(b => b.classList.remove('is-active'));
+    if (btn) btn.classList.add('is-active');
+    syncOrderPreferences();
+}
+
 function syncOrderPreferences() {
     const modeInput = document.querySelector('input[name="dining_mode"]:checked');
     const payInput  = document.querySelector('input[name="payment_method"]:checked');
+    const schedModeInput = document.querySelector('input[name="schedule_mode"]:checked');
+    const schedDateInput = document.querySelector('input[name="schedule_date"]:checked');
+    const schedTimeInput = document.getElementById('scheduleTimeInput');
+    const schedPanel     = document.getElementById('schedulePickerPanel');
+    const schedNote      = document.getElementById('scheduleHelperNote');
+
     const mode = modeInput ? modeInput.value : 'room_delivery';
     const pay  = payInput ? payInput.value : 'pay_on_arrival';
+    const isScheduled = schedModeInput && schedModeInput.value === 'scheduled';
+    const schedDay = (schedDateInput && schedDateInput.value === 'tomorrow') ? 'Tomorrow' : 'Today';
+    const schedTimeVal = schedTimeInput ? schedTimeInput.value : '19:00';
+    const schedTimePretty = formatTime12h(schedTimeVal);
     const roomNum = @json($room->room_number);
+
+    if (schedPanel) {
+        schedPanel.classList.toggle('hidden', !isScheduled);
+    }
+    if (schedNote && isScheduled) {
+        schedNote.innerHTML = `<i class="bi bi-clock-history mr-1"></i>Kitchen will prepare this fresh for <strong>${schedDay} at ${schedTimePretty}</strong>. Planning both Lunch &amp; Dinner? Submit each meal separately.`;
+    }
 
     const headerTitle = document.getElementById('cartHeaderTitle');
     const headerSub   = document.getElementById('cartHeaderSubtitle');
@@ -705,11 +827,29 @@ function syncOrderPreferences() {
         }
     }
     if (submitText) {
-        submitText.textContent = isDineIn
-            ? 'Pre-Order for Times Square Dine-In'
-            : 'Confirm & Send to Kitchen';
+        if (isScheduled) {
+            submitText.textContent = `Schedule ${isDineIn ? 'Dine-In' : 'Order'} · ${schedDay} ${schedTimePretty}`;
+        } else {
+            submitText.textContent = isDineIn
+                ? 'Pre-Order for Times Square Dine-In'
+                : 'Confirm & Send to Kitchen';
+        }
     }
 }
+
+(function initDefaultScheduleTime() {
+    const timeInput = document.getElementById('scheduleTimeInput');
+    const tomorrowRadio = document.getElementById('schedDateTomorrow');
+    if (!timeInput) return;
+    const now = new Date();
+    const targetHour = now.getHours() + 2;
+    if (targetHour >= 23 || targetHour < 6) {
+        timeInput.value = '12:00';
+        if (now.getHours() >= 21 && tomorrowRadio) tomorrowRadio.checked = true;
+    } else {
+        timeInput.value = String(targetHour).padStart(2, '0') + ':00';
+    }
+})();
 
 syncOrderPreferences();
 

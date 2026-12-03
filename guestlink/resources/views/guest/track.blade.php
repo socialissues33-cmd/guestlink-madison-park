@@ -450,6 +450,12 @@
                         <i class="bi {{ $isPayDirectOrder ? 'bi-cash-coin' : 'bi-receipt-cutoff' }}"></i>
                         {{ method_exists($order, 'getPaymentMethodLabelAttribute') ? $order->payment_method_label : 'Charge to Room (FO Check-Out)' }}
                     </span>
+                    @if(!empty($order->scheduled_label))
+                    <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-sky-500/10 border border-sky-400/30 text-sky-300 font-medium">
+                        <i class="bi bi-calendar2-check"></i>
+                        Scheduled: {{ $order->scheduled_label }}
+                    </span>
+                    @endif
                 </div>
 
                 @if($isDineInOrder && $order->status === 'ready')
@@ -858,8 +864,12 @@
                     </div>
                     <div class="flex items-center justify-between gap-2 mt-1.5">
                         <span class="text-xs text-[color:var(--mp-gold-bright)] font-semibold mp-num">₱{{ number_format($ord->total_amount, 2) }}</span>
-                        <span class="text-[10px] {{ $ordPayDirect ? 'text-emerald-300/90' : 'text-[#8C94A4]' }}">
-                            {{ $ordPayDirect ? ($ordDineIn ? 'Pay at Cashier' : 'Pay on Delivery') : 'Charge to Room' }}
+                        <span class="text-[10px] {{ !empty($ord->scheduled_label) ? 'text-sky-300 font-medium' : ($ordPayDirect ? 'text-emerald-300/90' : 'text-[#8C94A4]') }}">
+                            @if(!empty($ord->scheduled_label))
+                                <i class="bi bi-calendar2-check mr-0.5"></i>{{ $ord->scheduled_label }}
+                            @else
+                                {{ $ordPayDirect ? ($ordDineIn ? 'Pay at Cashier' : 'Pay on Delivery') : 'Charge to Room' }}
+                            @endif
                         </span>
                     </div>
                 </a>

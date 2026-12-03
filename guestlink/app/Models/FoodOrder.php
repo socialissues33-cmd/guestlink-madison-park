@@ -11,13 +11,14 @@ class FoodOrder extends Model
 {
     protected $fillable = [
         'room_id', 'guest_name', 'reference_number', 'status',
-        'dining_mode', 'payment_method',
+        'dining_mode', 'payment_method', 'scheduled_for',
         'notes', 'total_amount', 'processed_by', 'guest_rating', 'guest_feedback',
     ];
 
     protected $casts = [
-        'total_amount' => 'decimal:2',
-        'guest_rating' => 'integer',
+        'total_amount'  => 'decimal:2',
+        'guest_rating'  => 'integer',
+        'scheduled_for' => 'datetime',
     ];
 
     protected static function boot()
@@ -89,5 +90,26 @@ class FoodOrder extends Model
             return $this->isDineIn() ? 'Pay Cash at Times Square Cashier' : 'Pay on Delivery (Cash)';
         }
         return 'Charge to Room (FO Check-Out)';
+    }
+
+    public function isScheduled(): bool
+    {
+        return $this->scheduled_for !== null;
+    }
+
+    public function getScheduledLabelAttribute(): ?string
+    {
+        if (!$this->scheduled_for) {
+            return null;
+        }
+        $dt = $this->scheduled_for;
+        if ($dt->isToday()) {
+            $day = 'Today';
+        } elseif ($dt->isTomorrow()) {
+            $day = 'Tomorrow';
+        } else {
+            $day = $dt->format('M d');
+        }
+        return $day . ' · ' . $dt->format('g:i A');
     }
 }

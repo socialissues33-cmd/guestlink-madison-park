@@ -139,6 +139,10 @@ class StatusProgressionService
                 ->get();
 
             foreach ($staleOrders as $order) {
+                // Hold scheduled orders until within 30 minutes of their requested meal time
+                if ($order->scheduled_for && now()->lt($order->scheduled_for->copy()->subMinutes(30))) {
+                    continue;
+                }
                 $from = $order->status;
                 $to   = $orderNextMap[$from] ?? null;
                 if (!$to) {
