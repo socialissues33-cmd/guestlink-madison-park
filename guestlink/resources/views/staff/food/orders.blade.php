@@ -14,7 +14,7 @@
     }
     .search-control-wrap {
         position: relative;
-        min-width: min(280px, 100%);
+        min-width: min(230px, 100%);
     }
     .search-control-wrap i {
         position: absolute;
@@ -23,102 +23,93 @@
         transform: translateY(-50%);
         color: #8899AA;
         pointer-events: none;
-        font-size: 0.85rem;
+        font-size: 0.82rem;
     }
     .search-control-wrap input {
         padding-left: 34px !important;
-        padding-right: 32px !important;
+        padding-right: 14px !important;
+        height: 36px;
         background: rgba(11, 20, 34, 0.75) !important;
-        border: 1px solid rgba(201, 168, 76, 0.25) !important;
+        border: 1px solid rgba(201, 168, 76, 0.22) !important;
         color: #fff !important;
-        border-radius: 20px;
+        border-radius: 10px;
         font-size: 0.82rem;
     }
     .search-control-wrap input:focus {
         border-color: var(--gold) !important;
-        box-shadow: 0 0 10px rgba(201, 168, 76, 0.3) !important;
+        box-shadow: 0 0 0 3px rgba(201, 168, 76, 0.14) !important;
     }
 </style>
 @endpush
 
 @section('content')
-{{-- Record Period Switcher (Today / Weekly / Monthly / All Time) --}}
 @php
     $currPeriod = $period ?? request('period', 'today');
     $currStatus = request('status', '');
     $periodTabs = [
-        'today'   => ['label' => 'Today',         'icon' => 'bi-calendar-event', 'count' => $periodCounts['today'] ?? 0],
-        'weekly'  => ['label' => 'Weekly (7d)',   'icon' => 'bi-calendar-week',  'count' => $periodCounts['weekly'] ?? 0],
-        'monthly' => ['label' => 'Monthly (30d)', 'icon' => 'bi-calendar-month', 'count' => $periodCounts['monthly'] ?? 0],
-        'all'     => ['label' => 'All Records',   'icon' => 'bi-archive',        'count' => $periodCounts['all'] ?? 0],
+        'today'   => ['label' => 'Today',   'count' => $periodCounts['today'] ?? 0],
+        'weekly'  => ['label' => '7 Days',  'count' => $periodCounts['weekly'] ?? 0],
+        'monthly' => ['label' => '30 Days', 'count' => $periodCounts['monthly'] ?? 0],
+        'all'     => ['label' => 'All',     'count' => $periodCounts['all'] ?? 0],
     ];
-    $statusTabs = [
-        ''          => ['label' => 'All Orders', 'icon' => 'bi-receipt'],
-        'pending'   => ['label' => 'Pending',    'icon' => 'bi-hourglass-split'],
-        'confirmed' => ['label' => 'Confirmed',  'icon' => 'bi-check2-circle'],
-        'preparing' => ['label' => 'In Kitchen', 'icon' => 'bi-fire'],
-        'ready'     => ['label' => 'Ready',      'icon' => 'bi-bell'],
-        'delivered' => ['label' => 'Delivered',  'icon' => 'bi-box2-heart'],
-        'cancelled' => ['label' => 'Cancelled',  'icon' => 'bi-slash-circle'],
+    $statusOptions = [
+        ''          => 'All Statuses',
+        'pending'   => 'Pending',
+        'confirmed' => 'Confirmed',
+        'preparing' => 'In Kitchen',
+        'ready'     => 'Ready',
+        'delivered' => 'Delivered',
+        'cancelled' => 'Cancelled',
     ];
 @endphp
 
+{{-- Clean Single-Row Toolbar: Period Tabs + Status Select + Search + Total --}}
 <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
-    <div class="filter-segmented d-inline-flex p-1 flex-wrap" role="tablist" aria-label="Order record period">
+    <div class="filter-segmented d-inline-flex p-1 flex-wrap" role="tablist" aria-label="Order period">
         @foreach($periodTabs as $pVal => $pTab)
         <a href="{{ route('food.orders', array_merge(request()->except(['period', 'page']), ['period' => $pVal])) }}"
            class="filter-segment-btn {{ $currPeriod === $pVal ? 'active' : '' }}">
-            <i class="bi {{ $pTab['icon'] }} me-1"></i>{{ $pTab['label'] }}
-            <span class="ms-1 opacity-75" style="font-size:0.7rem;">({{ $pTab['count'] }})</span>
+            <span>{{ $pTab['label'] }}</span>
+            <span class="ms-1 opacity-75" style="font-size:0.72rem;">({{ $pTab['count'] }})</span>
         </a>
         @endforeach
     </div>
 
-    <div class="d-flex align-items-center gap-2 flex-wrap" style="font-size:0.78rem;">
-        <span class="px-3 py-1 rounded-pill" style="background:rgba(201,168,76,0.12); border:1px solid rgba(201,168,76,0.28); color:#E8D08D;">
-            <i class="bi bi-cash-stack me-1"></i>Period Total: <strong>₱{{ number_format($periodTotalRevenue ?? 0, 2) }}</strong>
-        </span>
-        <span class="px-2.5 py-1 rounded-pill" style="background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.1); color:#8E9EAF; font-size:0.72rem;" title="Waiting orders past 24 hours automatically complete as Delivered">
-            <i class="bi bi-clock-history me-1"></i>Auto-done after 24h
-        </span>
-    </div>
-</div>
-
-{{-- Status Filter Tabs & Search Bar --}}
-<div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-3">
-    <div class="filter-segmented d-inline-flex p-1 flex-wrap">
-        @foreach($statusTabs as $val => $tab)
-        <a href="{{ route('food.orders', array_merge(request()->except(['status', 'page']), ['period' => $currPeriod], $val ? ['status'=>$val] : [])) }}"
-           class="filter-segment-btn {{ $currStatus === $val || (!$currStatus && $val === '') ? 'active' : '' }}">
-            <i class="bi {{ $tab['icon'] }} me-1"></i> {{ $tab['label'] }}
-        </a>
-        @endforeach
-    </div>
-
-    {{-- Instant Live Search Bar --}}
-    <div class="d-flex align-items-center gap-2 flex-grow-1 flex-md-grow-0">
-        <form method="GET" action="{{ route('food.orders') }}" class="m-0 d-flex align-items-center gap-2 w-100">
+    <div class="d-flex flex-wrap align-items-center gap-2 flex-grow-1 flex-xl-grow-0 justify-content-end">
+        <form method="GET" action="{{ route('food.orders') }}" id="foodOrdersFilterForm" class="m-0 d-flex flex-wrap align-items-center gap-2">
             <input type="hidden" name="period" value="{{ $currPeriod }}">
-            @if($currStatus)
-            <input type="hidden" name="status" value="{{ $currStatus }}">
-            @endif
-            <div class="search-control-wrap flex-grow-1">
+
+            <select name="status" aria-label="Filter by status" class="form-select"
+                    onchange="document.getElementById('foodOrdersFilterForm').submit()"
+                    style="width:auto; min-width:140px; height:36px; font-size:0.82rem; border-radius:10px;">
+                @foreach($statusOptions as $val => $label)
+                <option value="{{ $val }}" {{ $currStatus === $val ? 'selected' : '' }}>{{ $label }}</option>
+                @endforeach
+            </select>
+
+            <div class="search-control-wrap">
                 <i class="bi bi-search"></i>
                 <input type="text"
                        id="foodOrderSearchInput"
                        name="search"
                        class="form-control"
                        placeholder="Search ref, room, dish..."
+                       aria-label="Search food orders"
                        value="{{ request('search') }}"
                        onkeyup="liveFilterOrders(this.value)"
                        autocomplete="off">
             </div>
-            @if(request('search'))
-            <a href="{{ route('food.orders', array_filter(['period' => $currPeriod, 'status' => $currStatus])) }}" class="btn-ghost px-2 py-1 text-decoration-none" style="font-size:0.75rem; border-radius:15px;" title="Clear Search">
-                ✕ Clear
+
+            @if($currStatus || request('search'))
+            <a href="{{ route('food.orders', ['period' => $currPeriod]) }}" class="btn-ghost px-2.5 py-1 text-decoration-none d-inline-flex align-items-center" style="height:36px; font-size:0.78rem; border-radius:10px;" title="Clear filters">
+                Reset
             </a>
             @endif
         </form>
+
+        <span class="px-3 py-1 rounded-pill text-nowrap" style="background:rgba(201,168,76,0.12); border:1px solid rgba(201,168,76,0.28); color:#E8D08D; font-size:0.78rem;">
+            Total: <strong>₱{{ number_format($periodTotalRevenue ?? 0, 2) }}</strong>
+        </span>
     </div>
 </div>
 
@@ -270,8 +261,21 @@
                 <tr id="emptyRow">
                     <td colspan="8" style="text-align:center; color:#8899AA; padding:3rem 1rem;">
                         <div class="table-empty-sticky">
-                            <div style="font-size:1.75rem; margin-bottom:0.5rem; opacity:0.55;"><i class="bi bi-cup-hot"></i></div>
-                            No food orders match your criteria.
+                            <div style="font-size:1.6rem; margin-bottom:0.45rem; opacity:0.55;"><i class="bi bi-cup-hot"></i></div>
+                            @if($currStatus || request('search'))
+                                <div style="font-size:0.86rem;">No food orders match this filter.</div>
+                                <a href="{{ route('food.orders', ['period' => $currPeriod]) }}" class="btn-ghost px-3 py-1 mt-2 d-inline-block text-decoration-none" style="font-size:0.75rem;">
+                                    Clear Filters
+                                </a>
+                            @elseif($currPeriod !== 'all' && ($periodCounts['all'] ?? 0) > 0)
+                                <div style="font-size:0.86rem;">No food orders for {{ $periodTabs[$currPeriod]['label'] ?? 'this period' }} yet.</div>
+                                <a href="{{ route('food.orders', ['period' => ($periodCounts['monthly'] ?? 0) > 0 && $currPeriod !== 'monthly' ? 'monthly' : 'all']) }}"
+                                   class="d-inline-block mt-1.5 text-decoration-none" style="font-size:0.78rem; color:var(--gold); font-weight:600;">
+                                    View {{ ($periodCounts['monthly'] ?? 0) > 0 && $currPeriod !== 'monthly' ? 'Last 30 Days (' . $periodCounts['monthly'] . ')' : 'All Orders (' . $periodCounts['all'] . ')' }} &rarr;
+                                </a>
+                            @else
+                                <div style="font-size:0.86rem;">No food orders yet.</div>
+                            @endif
                         </div>
                     </td>
                 </tr>
