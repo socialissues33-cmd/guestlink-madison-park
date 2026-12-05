@@ -465,7 +465,16 @@
 
                 {{-- Clean Plain-English Status Summary --}}
                 <div class="adm-status-strip">
-                    <span><i class="bi bi-stars text-gold me-1"></i>AI Assistant: <strong>{{ $systemHealth['gemini_configured'] ? 'Active' : 'Offline' }}</strong></span>
+                    <span>
+                        <i class="bi bi-stars text-gold me-1"></i>AI Triage:
+                        <strong class="mp-num">
+                            @if($systemHealth['ai_acceptance_rate'] !== null)
+                                {{ $systemHealth['ai_acceptance_rate'] }}% accepted
+                            @else
+                                {{ $systemHealth['gemini_configured'] ? 'Active' : 'Offline' }}
+                            @endif
+                        </strong>
+                    </span>
                     <span><i class="bi bi-database-check text-gold me-1"></i>Database: <strong>Healthy</strong></span>
                     <span><i class="bi bi-qr-code text-gold me-1"></i>Rooms Live: <strong class="mp-num">{{ $stats['active_rooms'] }}/{{ $stats['total_rooms'] }}</strong></span>
                     <span><i class="bi bi-journal-bookmark text-gold me-1"></i>Menu: <strong class="mp-num">{{ $stats['available_food_items'] }} dishes</strong></span>
