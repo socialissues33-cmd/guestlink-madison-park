@@ -12,7 +12,7 @@
     }
     .ticket-meta-strip {
         display: grid;
-        grid-template-columns: repeat(4, minmax(0, 1fr));
+        grid-template-columns: repeat(3, minmax(0, 1fr));
         gap: 0.75rem;
         padding: 0.85rem 1rem;
         border-radius: 12px;
@@ -212,11 +212,6 @@
         <span class="badge bg-{{ $serviceRequest->status_badge }} px-2.5 py-1" style="font-size:0.72rem; border-radius:999px;">
             {{ $serviceRequest->display_status }}
         </span>
-        @if($serviceRequest->priority)
-        <span class="badge {{ $prioLower === 'urgent' ? 'badge-status-urgent' : ($prioLower === 'high' ? 'badge-status-high' : 'bg-' . $serviceRequest->priority_badge) }} px-2.5 py-1" style="font-size:0.72rem; border-radius:999px;">
-            {{ ucfirst($prioLower) }} Priority
-        </span>
-        @endif
     </div>
 
     {{-- 1-Click Forward-Only Stage Actions --}}
@@ -353,14 +348,11 @@
             </div>
             @endif
 
-            {{-- Guest Request Description (Hero Focal Point, Pre-Line Preserved for Structured Inquiries) --}}
+            {{-- Guest Request Description --}}
             <div class="guest-quote-box mb-3">
-                <div class="d-flex align-items-center justify-content-between mb-1.5">
+                <div class="mb-1.5">
                     <span style="color:#C9A24A; font-size:0.68rem; text-transform:uppercase; letter-spacing:0.12em; font-weight:700;">
-                        Guest Request Details
-                    </span>
-                    <span style="font-size:0.7rem; color:#7E8899;">
-                        Room {{ $serviceRequest->room?->room_number ?? '201' }} &middot; Verified QR
+                        Request Details
                     </span>
                 </div>
                 <div style="font-size:0.95rem; line-height:1.68; color:#F6F1E7; white-space:pre-line;">{{ trim($serviceRequest->description) }}</div>
@@ -401,20 +393,12 @@
                 @endif
             </div>
 
-            {{-- Slim 4-Item Ticket Summary Strip (Replaces 3 Bloated Duplicate Cards) --}}
+            {{-- Slim 3-Item Ticket Summary Strip (Room shown cleanly in right sidebar card) --}}
             <div class="ticket-meta-strip">
                 <div class="min-w-0">
                     <div class="ticket-meta-label">Guest</div>
                     <div class="ticket-meta-value">
                         {{ $serviceRequest->guest_name ?? 'In-House Guest' }}
-                        <i class="bi bi-patch-check-fill text-success ms-1" style="font-size:0.72rem;" title="Verified Room QR"></i>
-                    </div>
-                </div>
-                <div class="min-w-0">
-                    <div class="ticket-meta-label">Room</div>
-                    <div class="ticket-meta-value" style="color:#E6CA7A;">
-                        Room {{ $serviceRequest->room?->room_number ?? '201' }}
-                        <span style="font-size:0.72rem; color:#8C94A4; font-weight:500;">· F{{ $serviceRequest->room?->floor ?? 1 }}</span>
                     </div>
                 </div>
                 <div class="min-w-0">
@@ -526,7 +510,7 @@
             $svcCats        = $allCategories->where('type', 'service');
             $catExistsInList = $allCategories->contains(fn($c) => strcasecmp($c->name, (string) $aiTriage->suggested_category) === 0);
         @endphp
-        <div class="ai-compact-bar p-3.5 mb-3" style="border-color:{{ $isTriagePending ? 'rgba(201,162,74,0.45)' : 'rgba(246,241,231,0.1)' }};">
+        <div class="ai-compact-bar p-3.5 mb-3" style="border-color:{{ $isTriagePending ? 'rgba(201,162,74,0.42)' : 'rgba(246,241,231,0.1)' }};">
             <div class="d-flex align-items-center justify-content-between flex-wrap gap-2">
                 <div class="d-flex align-items-center gap-2.5 min-w-0 flex-grow-1">
                     <span style="width:32px; height:32px; border-radius:9px; background:rgba(201,162,74,0.14); border:1px solid rgba(201,162,74,0.3); display:inline-flex; align-items:center; justify-content:center; flex-shrink:0;">
@@ -537,37 +521,26 @@
                             <span style="font-weight:700; font-size:0.86rem; color:#F6F1E7;">Madi AI Triage</span>
                             @if($aiTriage->status === 'accepted')
                                 <span class="badge badge-status-resolved" style="font-size:0.65rem;">
-                                    <i class="bi bi-check-circle-fill me-1"></i>Accepted by {{ $aiTriage->reviewedBy?->name ?? 'Staff' }}
+                                    <i class="bi bi-check-circle-fill me-1"></i>Accepted
                                 </span>
                             @elseif($aiTriage->status === 'modified')
                                 <span class="badge badge-status-dept" style="font-size:0.65rem;">
-                                    <i class="bi bi-sliders me-1"></i>Overridden by {{ $aiTriage->reviewedBy?->name ?? 'Staff' }}
+                                    <i class="bi bi-sliders me-1"></i>Overridden
                                 </span>
                             @else
                                 <span class="badge badge-status-high" style="font-size:0.65rem;">
-                                    <i class="bi bi-hourglass-split me-1"></i>Needs Review
+                                    Needs Review
                                 </span>
                             @endif
-
-                            @if(!$isTriagePending)
-                                @if($aiInSync)
-                                    <span style="font-size:0.68rem; color:#6ee7b7; font-weight:600;">
-                                        <i class="bi bi-check2-all me-0.5"></i>Synced with ticket
-                                    </span>
-                                @else
-                                    <span style="font-size:0.68rem; color:#fcd34d; font-weight:600;">
-                                        <i class="bi bi-exclamation-circle me-0.5"></i>Ticket edited manually
-                                    </span>
-                                @endif
-                            @endif
                         </div>
-
-                        {{-- 1-line rationale preview ONLY while details panel is collapsed (eliminates duplicate text) --}}
-                        @if(!$isTriagePending && $aiTriage->reason)
-                        <div id="aiRationalePreview" class="text-truncate mt-0.5" style="font-size:0.74rem; color:#98A0AE;">
-                            {{ $aiTriage->reason }}
+                        <div class="mt-1 d-flex flex-wrap align-items-center gap-1.5" style="font-size:0.75rem; color:#98A0AE;">
+                            <span>Suggested:</span>
+                            <strong style="color:#F6F1E7;">{{ $aiTriage->suggested_category }}</strong>
+                            <span>&middot;</span>
+                            <strong style="color:{{ $triagePrio === 'urgent' ? '#fda4af' : ($triagePrio === 'high' ? '#fcd34d' : ($triagePrio === 'low' ? '#94a3b8' : '#93c5fd')) }};">{{ ucfirst($triagePrio) }}</strong>
+                            <span>&middot;</span>
+                            <strong style="color:#E6CA7A;">{{ $aiTriage->suggested_department }}</strong>
                         </div>
-                        @endif
                     </div>
                 </div>
 
@@ -584,68 +557,33 @@
                         </button>
                     </form>
                     @endif
+                    @if($serviceRequest->status !== 'closed')
                     <button type="button" id="btnToggleAiDetails" class="btn-ghost px-2.5 py-1.5 d-inline-flex align-items-center gap-1.5"
                             data-bs-toggle="collapse" data-bs-target="#aiTriageDetailsPanel"
-                            aria-expanded="{{ $isTriagePending ? 'true' : 'false' }}"
-                            onclick="const el=document.getElementById('aiTriageDetailsPanel'); const pv=document.getElementById('aiRationalePreview'); if(el && typeof bootstrap==='undefined'){ el.classList.toggle('show'); if(pv) pv.classList.toggle('d-none', el.classList.contains('show')); }"
+                            aria-expanded="false"
+                            onclick="const el=document.getElementById('aiTriageDetailsPanel'); if(el && typeof bootstrap==='undefined'){ el.classList.toggle('show'); }"
                             style="font-size:0.74rem; border-radius:9px;">
                         <i class="bi bi-sliders"></i>
-                        <span>{{ $isTriagePending ? 'Override' : 'Details / Override' }}</span>
+                        <span>Override</span>
                     </button>
+                    @endif
                 </div>
             </div>
 
-            {{-- Compact Recommendation Pills + Live Rationale + Exact-DB Override Form --}}
-            <div class="collapse {{ $isTriagePending ? 'show' : '' }} mt-3 pt-3 border-top" id="aiTriageDetailsPanel" style="border-color:rgba(246,241,231,0.08) !important;">
-                <div class="d-flex flex-wrap align-items-center gap-2 mb-2.5">
-                    <span class="ai-param-pill" style="{{ $catDiffers ? 'border-color:rgba(201,162,74,0.45);' : '' }}">
-                        <span style="color:#7E8899;">Category:</span>
-                        @if($catDiffers)
-                            <span style="color:#7E8899; text-decoration:line-through; font-size:0.71rem;">{{ $curCatName }}</span>
-                            <i class="bi bi-arrow-right text-gold" style="font-size:0.65rem;"></i>
-                        @endif
-                        <strong style="color:#F6F1E7;">{{ $aiTriage->suggested_category }}</strong>
-                    </span>
-                    <span class="ai-param-pill" style="{{ $prioDiffers ? 'border-color:rgba(201,162,74,0.45);' : '' }}">
-                        <span style="color:#7E8899;">Priority:</span>
-                        @if($prioDiffers)
-                            <span style="color:#7E8899; text-decoration:line-through; font-size:0.71rem;">{{ ucfirst($curPrioVal) }}</span>
-                            <i class="bi bi-arrow-right text-gold" style="font-size:0.65rem;"></i>
-                        @endif
-                        <strong style="color:{{ $triagePrio === 'urgent' ? '#fda4af' : ($triagePrio === 'high' ? '#fcd34d' : ($triagePrio === 'low' ? '#94a3b8' : '#93c5fd')) }};">{{ ucfirst($triagePrio) }}</strong>
-                    </span>
-                    <span class="ai-param-pill" style="{{ $deptDiffers ? 'border-color:rgba(201,162,74,0.45);' : '' }}">
-                        <span style="color:#7E8899;">Queue:</span>
-                        @if($deptDiffers)
-                            <span style="color:#7E8899; text-decoration:line-through; font-size:0.71rem;">{{ $curDeptVal }}</span>
-                            <i class="bi bi-arrow-right text-gold" style="font-size:0.65rem;"></i>
-                        @endif
-                        <strong style="color:#E6CA7A;">{{ $aiTriage->suggested_department }}</strong>
-                    </span>
-                    <span id="liveAiContextSyncBadge" class="ms-auto" style="font-size:0.68rem; color:#8C94A4;">
-                        <i class="bi bi-arrow-repeat me-1 text-gold"></i>Auto-syncs with chat
-                    </span>
+            @if($aiTriage->reason)
+            <div id="liveAiContextBox" class="mt-2.5 pt-2.5 border-top" style="border-color:rgba(246,241,231,0.08) !important;">
+                <div id="liveAiContextText" style="font-size:0.78rem; line-height:1.5; color:#CBD5E1;">
+                    "{{ $aiTriage->reason }}"
                 </div>
+            </div>
+            @endif
 
-                @if($aiTriage->reason)
-                <div id="liveAiContextBox" class="p-2.5 rounded-3 mb-3" style="background:rgba(8,13,24,0.72); border:1px solid rgba(201,162,74,0.22); border-left:3px solid #C9A24A; transition:box-shadow 0.4s ease, border-color 0.4s ease;">
-                    <div id="liveAiContextText" style="font-size:0.8rem; line-height:1.55; color:#E7E2D7;">
-                        "{{ $aiTriage->reason }}"
-                    </div>
-                </div>
-                @endif
-
-                {{-- Exact System Override Form (Active DB Categories + Exact 3 System Queues) --}}
-                @if($serviceRequest->status !== 'closed')
-                <form method="POST" action="{{ route('requests.ai-review', $serviceRequest) }}" id="modifyAI" class="p-3 rounded-3" style="background:rgba(8,13,24,0.82); border:1px solid rgba(246,241,231,0.09);">
+            {{-- Collapsible Override Form (Hidden by default so it NEVER duplicates Update Request dropdowns) --}}
+            @if($serviceRequest->status !== 'closed')
+            <div class="collapse mt-3 pt-3 border-top" id="aiTriageDetailsPanel" style="border-color:rgba(246,241,231,0.08) !important;">
+                <form method="POST" action="{{ route('requests.ai-review', $serviceRequest) }}" id="modifyAI">
                     @csrf
                     <input type="hidden" name="action" value="modify">
-                    <div class="d-flex align-items-center justify-content-between flex-wrap gap-1 mb-2">
-                        <span style="font-size:0.68rem; letter-spacing:0.09em; text-transform:uppercase; color:#A8A397; font-weight:700;">
-                            Adjust Triage &amp; Apply to Ticket
-                        </span>
-                        <span style="font-size:0.66rem; color:#7E8899;">Updates category, priority &amp; queue together</span>
-                    </div>
                     <div class="row g-2 align-items-end">
                         <div class="col-md-4 col-12">
                             <label class="form-label mb-1" style="font-size:0.7rem; color:#A8A397; font-weight:600;">Category</label>
@@ -682,7 +620,7 @@
                             </select>
                         </div>
                         <div class="col-md-3 col-6">
-                            <label class="form-label mb-1" style="font-size:0.7rem; color:#A8A397; font-weight:600;">Department Queue</label>
+                            <label class="form-label mb-1" style="font-size:0.7rem; color:#A8A397; font-weight:600;">Department</label>
                             <select name="suggested_department" class="form-select form-select-sm form-dark-control">
                                 @foreach($canonicalDepts as $d)
                                 <option value="{{ $d }}" {{ strcasecmp($aiTriage->suggested_department ?? '', $d) === 0 ? 'selected' : '' }}>{{ $d }}</option>
@@ -690,27 +628,26 @@
                             </select>
                         </div>
                         <div class="col-md-2 col-12">
-                            <button type="submit" class="btn-gold w-100 py-1.5 d-inline-flex align-items-center justify-content-center gap-1" style="font-size:0.76rem; font-weight:700; border-radius:9px; height:40px;">
+                            <button type="submit" class="btn-gold w-100 py-1.5 d-inline-flex align-items-center justify-content-center gap-1" style="font-size:0.76rem; font-weight:700; border-radius:9px; height:38px;">
                                 <i class="bi bi-check2"></i> Apply
                             </button>
                         </div>
                     </div>
                 </form>
-                @endif
             </div>
+            @endif
         </div>
         @endif
 
-        {{-- 3. Staff Status & Assignment Console (Front Office & Admin Only — Zero Clutter) --}}
+        {{-- 3. Clean Single Update Request Card --}}
         <div class="table-card p-4 mb-3">
             <div class="d-flex align-items-center justify-content-between mb-3 pb-2 border-bottom flex-wrap gap-2" style="border-color:rgba(246,241,231,0.08) !important;">
                 <div class="d-flex align-items-center gap-2">
                     <i class="bi bi-sliders2-vertical text-gold"></i>
-                    <h2 style="font-family:'Playfair Display',serif; font-size:1.08rem; color:#F6F1E7; margin:0;">
-                        {{ $isEventInquiry ? 'Event Hold & Assignment' : 'Status & Assignment' }}
+                    <h2 style="font-family:'Playfair Display',serif; font-size:1.05rem; color:#F6F1E7; margin:0;">
+                        {{ $isEventInquiry ? 'Event Hold & Assignment' : 'Update Request' }}
                     </h2>
                 </div>
-                <span style="font-size:0.7rem; color:#7E8899;">{{ $isEventInquiry ? 'Manual FO confirmation only' : 'Updates Guest Tracker live' }}</span>
             </div>
 
             @php
@@ -827,13 +764,7 @@
                                 <i class="bi bi-check2-circle"></i> Save Updates
                             </button>
                         </div>
-                        <div id="statusInlineNotice" class="mt-1.5" style="font-size:0.68rem; color:#7E8899;">
-                            @if($isEventInquiry)
-                                Manual FO control · Event holds never auto-advance — finalize in person at Lobby Front Desk.
-                            @else
-                                Forward-only workflow · Auto-stages every 30m up to In Progress (manual confirmation to Resolve).
-                            @endif
-                        </div>
+                        <div id="statusInlineNotice" class="mt-1.5" style="font-size:0.68rem; color:#7E8899;"></div>
                     </div>
                 </div>
             </form>
@@ -842,13 +773,13 @@
         @endif
     </div>
 
-    {{-- Right Column: Slim Room Actions + Scannable Operations Timeline --}}
+    {{-- Right Column: Calm Room Info + Clean Activity Timeline --}}
     <div class="col-xl-4 col-12">
-        {{-- Slim Room Quick-Actions Card (Zero Duplicate Dept/Personnel Boxes) --}}
+        {{-- Calm Room Quick-Actions Card (No duplicate screaming yellow chat CTA) --}}
         <div class="table-card p-3.5 mb-3">
             <div class="d-flex align-items-center justify-content-between gap-2 mb-3">
                 <div class="d-flex align-items-center gap-2.5 min-w-0">
-                    <div style="width:42px; height:42px; border-radius:11px; background:rgba(201,162,74,0.14); border:1px solid rgba(201,162,74,0.3); display:flex; align-items:center; justify-content:center; font-weight:800; color:#E6CA7A; font-size:0.98rem; flex-shrink:0;">
+                    <div style="width:40px; height:40px; border-radius:11px; background:rgba(201,162,74,0.14); border:1px solid rgba(201,162,74,0.3); display:flex; align-items:center; justify-content:center; font-weight:800; color:#E6CA7A; font-size:0.95rem; flex-shrink:0;">
                         {{ $serviceRequest->room?->room_number ?? '201' }}
                     </div>
                     <div class="min-w-0">
@@ -860,46 +791,44 @@
                         </div>
                     </div>
                 </div>
-                <span class="badge" style="background:rgba(34,197,94,0.12); border:1px solid rgba(34,197,94,0.28); color:#86efac; font-size:0.66rem;">
-                    Active Stay
-                </span>
+                <div class="d-flex align-items-center gap-1.5 shrink-0">
+                    @if($isFrontOffice)
+                    <a href="{{ route('guest.landing', $serviceRequest->room?->qr_token ?? 'demo') }}" target="_blank" class="btn-ghost px-2 py-1 text-decoration-none" style="font-size:0.7rem; border-radius:8px;" title="Open Guest Portal">
+                        <i class="bi bi-box-arrow-up-right"></i>
+                    </a>
+                    @endif
+                    <span class="badge" style="background:rgba(34,197,94,0.12); border:1px solid rgba(34,197,94,0.28); color:#86efac; font-size:0.66rem;">
+                        Active Stay
+                    </span>
+                </div>
             </div>
 
-            <div class="d-grid gap-2">
+            <div class="d-flex gap-1.5">
                 @if($isFrontOffice)
-                <button type="button" onclick="toggleFloatingStaffChat(true);" class="btn-gold py-2 px-3 d-inline-flex align-items-center justify-content-center gap-2" style="font-size:0.78rem; font-weight:700; border-radius:10px;">
-                    <i class="bi bi-chat-dots-fill"></i>
-                    <span>Open Live Guest Chat</span>
+                <button type="button" onclick="toggleFloatingStaffChat(true);" class="btn-ghost flex-fill text-center py-1.5 px-2 text-nowrap" style="font-size:0.74rem; border-radius:8px; color:#E6CA7A; border-color:rgba(201,162,74,0.34);">
+                    <i class="bi bi-chat-dots me-1"></i>Chat
                 </button>
                 @endif
-                <div class="d-flex gap-1.5">
-                    @if($isFrontOffice)
-                    <a href="{{ route('guest.landing', $serviceRequest->room?->qr_token ?? 'demo') }}" target="_blank" class="btn-ghost flex-fill text-center py-1.5 px-2 text-decoration-none text-nowrap" style="font-size:0.72rem; border-radius:8px;">
-                        <i class="bi bi-phone me-1"></i>Portal
-                    </a>
-                    @endif
-                    <a href="{{ route('requests.index', ['room' => $serviceRequest->room?->room_number ?? '201']) }}" class="btn-ghost flex-fill text-center py-1.5 px-2 text-decoration-none text-nowrap" style="font-size:0.72rem; border-radius:8px;">
-                        <i class="bi bi-clock-history me-1"></i>History
-                    </a>
-                    @if($serviceRequest->room && auth()->user()->hasAnyRole(['admin', 'owner', 'front_desk']))
-                    <a href="{{ route('admin.rooms.folio', $serviceRequest->room) }}" class="btn-ghost flex-fill text-center py-1.5 px-2 text-decoration-none text-nowrap" style="font-size:0.72rem; border-radius:8px; color:#E6CA7A; border-color:rgba(201,162,74,0.32);">
-                        <i class="bi bi-receipt-cutoff me-1"></i>Folio
-                    </a>
-                    @endif
-                </div>
+                <a href="{{ route('requests.index', ['room' => $serviceRequest->room?->room_number ?? '201']) }}" class="btn-ghost flex-fill text-center py-1.5 px-2 text-decoration-none text-nowrap" style="font-size:0.74rem; border-radius:8px;">
+                    <i class="bi bi-clock-history me-1"></i>History
+                </a>
+                @if($serviceRequest->room && auth()->user()->hasAnyRole(['admin', 'owner', 'front_desk']))
+                <a href="{{ route('admin.rooms.folio', $serviceRequest->room) }}" class="btn-ghost flex-fill text-center py-1.5 px-2 text-decoration-none text-nowrap" style="font-size:0.74rem; border-radius:8px;">
+                    <i class="bi bi-receipt-cutoff me-1"></i>Folio
+                </a>
+                @endif
             </div>
         </div>
 
-        {{-- Compact Scrollable Operations Timeline --}}
+        {{-- Clean Activity Timeline --}}
         <div class="table-card p-3.5">
             <div class="d-flex align-items-center justify-content-between mb-3 pb-2 border-bottom" style="border-color:rgba(246,241,231,0.08) !important;">
                 <div class="d-flex align-items-center gap-2">
                     <i class="bi bi-clock-history text-gold"></i>
                     <h2 style="font-family:'Playfair Display',serif; font-size:0.98rem; color:#F6F1E7; margin:0;">
-                        Operations Timeline
+                        Activity Timeline
                     </h2>
                 </div>
-                <span style="font-size:0.68rem; color:#7E8899;">Live Audit</span>
             </div>
 
             <div class="timeline-scroll">
