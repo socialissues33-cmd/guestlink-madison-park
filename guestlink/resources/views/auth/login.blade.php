@@ -90,6 +90,10 @@
             content: none;
         }
         .stage-top, .stage-mid, .stage-bottom { position: relative; z-index: 2; }
+        .stage-mid {
+            margin-top: auto;
+            margin-bottom: 1.75rem;
+        }
         @media (prefers-reduced-motion: reduce) {
             .stage-bg-day, .stage-bg-night { transition: none !important; }
         }
@@ -515,6 +519,12 @@
                     <span class="stage-brand-sub">Hotel &amp; Residences</span>
                 </span>
             </a>
+        </div>
+
+        <div class="stage-mid">
+            <div class="stage-eyebrow">GuestLink Staff System</div>
+            <h1 class="stage-headline">Hotel Operations &amp; <em>Guest Services</em></h1>
+            <p class="stage-copy">Manage guest requests, dining orders, and room maintenance across all hotel departments.</p>
         </div>
 
         <div class="stage-bottom">
