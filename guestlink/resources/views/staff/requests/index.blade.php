@@ -94,11 +94,7 @@
         @endphp
         <a href="{{ route('requests.index', array_merge(request()->except(['status', 'priority', 'assigned', 'type', 'page']), [])) }}"
            class="filter-segment-btn {{ $currStatus === '' && !$currPriority && !$currAssigned && $currType === '' ? 'active' : '' }}">
-            <i class="bi bi-collection-fill me-1"></i> All Requests ({{ $period === 'current_month' ? $currentMonthCount : $requests->total() }})
-        </a>
-        <a href="{{ route('requests.index', array_merge(request()->except(['status', 'priority', 'assigned', 'type', 'page']), ['type' => 'event'])) }}"
-           class="filter-segment-btn {{ $currType === 'event' ? 'active' : '' }}">
-            <i class="bi bi-calendar2-event me-1 text-gold"></i> Events &amp; Appts
+            <i class="bi bi-collection-fill me-1"></i> All Requests ({{ $requests->total() }})
         </a>
         <a href="{{ route('requests.index', array_merge(request()->except(['status', 'priority', 'assigned', 'type', 'page']), ['assigned' => 'me'])) }}"
            class="filter-segment-btn {{ $currAssigned === 'me' ? 'active' : '' }}">
@@ -122,9 +118,10 @@
         </a>
     </div>
 
-    {{-- Unified Rolling 24h / Monthly Cycle Selector --}}
+    {{-- Unified Active Queue / Period Cycle Selector --}}
     @php
         $periodLabel = match ($period) {
+            'active'        => 'All Open / Active',
             '24h'           => 'Last 24h',
             'current_month' => now()->format('M Y'),
             'last_month'    => now()->subMonth()->format('M Y') . ' (Prev)',
@@ -136,24 +133,31 @@
                 type="button"
                 data-bs-toggle="dropdown"
                 aria-expanded="false"
-                title="Rolling 24h cycle — click to switch period"
+                title="Active queue & period filter — click to switch"
                 style="height:38px; padding:0 0.85rem; border-radius:10px; background:#0C1322; border:1px solid rgba(201,162,74,0.28); color:#F6F1E7; font-size:0.78rem; font-weight:600; transition:border-color 0.18s ease, background 0.18s ease;">
             <i class="bi bi-clock-history" style="color:var(--mp-gold); font-size:0.82rem;"></i>
-            <span style="color:#8C94A4; font-weight:500;">Cycle</span>
+            <span style="color:#8C94A4; font-weight:500;">View</span>
             <span style="color:#E6CA7A;">{{ $periodLabel }}</span>
-            @if($period === '24h')
-            <span class="d-none d-sm-inline-block" style="width:6px; height:6px; border-radius:50%; background:#34d399; box-shadow:0 0 6px rgba(52,211,153,0.65);" title="Active rolling 24-hour window"></span>
+            @if($period === 'active')
+            <span class="d-none d-sm-inline-block" style="width:6px; height:6px; border-radius:50%; background:#34d399;" title="Includes all open requests plus last 24h activity"></span>
             @endif
         </button>
         <ul class="dropdown-menu dropdown-menu-dark dropdown-menu-end shadow-lg"
             style="background:#0B111E; border:1px solid rgba(201,162,74,0.32); border-radius:12px; padding:0.4rem; min-width:245px; margin-top:8px; font-size:0.78rem; box-shadow:0 18px 44px rgba(0,0,0,0.78);">
             <li class="px-2.5 py-1.5 mb-1" style="font-size:0.66rem; letter-spacing:0.1em; text-transform:uppercase; color:#7E8899; font-weight:700;">
-                Operations Cycle
+                Queue Window
+            </li>
+            <li>
+                <a class="dropdown-item rounded-2 py-1.5 px-2.5 d-flex align-items-center justify-content-between {{ $period === 'active' ? 'active' : '' }}"
+                   href="{{ route('requests.index', array_merge(request()->except(['period', 'page']), ['period' => 'active'])) }}">
+                    <span><i class="bi bi-inbox me-2 text-gold"></i>All Open / Active (Default)</span>
+                    @if($period === 'active')<i class="bi bi-check2 text-gold"></i>@endif
+                </a>
             </li>
             <li>
                 <a class="dropdown-item rounded-2 py-1.5 px-2.5 d-flex align-items-center justify-content-between {{ $period === '24h' ? 'active' : '' }}"
                    href="{{ route('requests.index', array_merge(request()->except(['period', 'page']), ['period' => '24h'])) }}">
-                    <span><i class="bi bi-clock-history me-2 text-gold"></i>Last 24 Hours (Default)</span>
+                    <span><i class="bi bi-clock-history me-2 text-gold"></i>Last 24 Hours</span>
                     @if($period === '24h')<i class="bi bi-check2 text-gold"></i>@endif
                 </a>
             </li>

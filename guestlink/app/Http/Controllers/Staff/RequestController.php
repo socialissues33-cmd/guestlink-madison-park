@@ -33,8 +33,8 @@ class RequestController extends Controller
 
         \App\Services\StatusProgressionService::runAutoProgression();
 
-        // Service & Maintenance Requests: Rolling 24h Operations Cycle by default
-        $period = $request->query('period', '24h');
+        // Service & Maintenance Requests: All Open / Active (+ recent 24h) by default so sidebar pending badges always match
+        $period = $request->query('period', 'active');
 
         $query = ServiceRequest::with(['room', 'category', 'assignedTo', 'aiTriage'])
             ->withCount([
@@ -42,8 +42,13 @@ class RequestController extends Controller
                 'messages as unread_guest_messages_count' => fn($q) => $q->where('sender_type', 'guest')->where('is_read', false),
             ]);
 
-        // Date period scoping
-        if ($period === 'current_month') {
+        // Date / queue cycle scoping
+        if ($period === 'active') {
+            $query->where(function ($q) {
+                $q->whereNotIn('status', ['resolved', 'closed'])
+                  ->orWhere('created_at', '>=', now()->subHours(24));
+            });
+        } elseif ($period === 'current_month') {
             $query->where('created_at', '>=', now()->startOfMonth());
         } elseif ($period === 'last_month') {
             $query->whereBetween('created_at', [
