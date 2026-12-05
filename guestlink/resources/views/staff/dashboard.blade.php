@@ -157,93 +157,23 @@
     </div>
 </div>
 
-{{-- 🚨 Dedicated Urgent & High Priority Attention Queue (High Visibility) --}}
-@php
-    $highPriorityTickets = $recentRequests->filter(function($r) {
-        return strtolower($r->priority ?? '') === 'high' && !in_array($r->status, ['resolved', 'closed']);
-    });
-    $attentionTickets = $urgentRequests->concat($highPriorityTickets)->unique('id');
-@endphp
-@if($attentionTickets->count() > 0)
-<div class="deck-formal mb-4 p-3" id="dashboardUrgentBanner">
-    <div class="d-flex align-items-center justify-content-between mb-3 pb-2 border-bottom flex-wrap gap-2" style="border-color:rgba(201,168,76,0.15) !important;">
-        <div class="d-flex align-items-center gap-2 flex-wrap">
-            <span class="deck-formal-title">
-                <i class="bi bi-shield-exclamation text-danger me-1"></i> Priority Attention Deck
-            </span>
-            <span class="badge badge-status-urgent ms-1" id="dashboardUrgentQueueCount">
-                {{ $attentionTickets->count() }} Immediate Attention
-            </span>
-        </div>
-        <div class="d-flex align-items-center gap-2 flex-wrap">
-            <span style="font-size:0.72rem; color:var(--muted);">Prioritized for rapid staff intervention</span>
-            <a href="{{ route('requests.index', ['priority' => 'Urgent']) }}" class="btn-ghost px-2 py-1 text-decoration-none" style="font-size:0.75rem;">
-                All Urgent &rarr;
-            </a>
-            <a href="{{ route('requests.index', ['priority' => 'High']) }}" class="btn-ghost px-2 py-1 text-decoration-none" style="font-size:0.75rem;">
-                All High &rarr;
-            </a>
-        </div>
+{{-- Compact Urgent Emergency Strip (Shown ONLY when an actual URGENT ticket is active) --}}
+@if($urgentRequests->count() > 0)
+<div class="alert-danger-custom d-flex align-items-center justify-content-between gap-3 flex-wrap mb-4 px-3 py-2.5" id="dashboardUrgentBanner" style="border-radius:12px;">
+    <div class="d-flex align-items-center gap-2.5 min-w-0">
+        <i class="bi bi-exclamation-octagon-fill text-danger flex-shrink-0"></i>
+        <span style="font-size:0.84rem; font-weight:600;" id="dashboardUrgentQueueCount">
+            {{ $urgentRequests->count() }} Urgent {{ $urgentRequests->count() === 1 ? 'Request' : 'Requests' }} Needs Immediate Attention
+        </span>
+        @if($firstUrg = $urgentRequests->first())
+        <span class="d-none d-md-inline text-truncate" style="font-size:0.8rem; opacity:0.85; max-width:340px;">
+            &middot; Room {{ $firstUrg->room?->room_number ?? '201' }}: {{ \Illuminate\Support\Str::limit($firstUrg->description, 55) }}
+        </span>
+        @endif
     </div>
-
-    <div class="row g-2" id="dashboardUrgentList">
-        @foreach($attentionTickets as $urg)
-        @php
-            $isUrgent = strtolower($urg->priority ?? '') === 'urgent';
-        @endphp
-        <div class="col-md-6 col-12">
-            <div class="deck-item-formal d-flex align-items-center justify-content-between gap-3" onclick="window.location='{{ route('requests.show', $urg) }}'">
-                <div class="d-flex align-items-center gap-3 flex-grow-1" style="min-width:0;">
-                    <div class="deck-item-icon">
-                        <i class="bi {{ $urg->type === 'maintenance' ? 'bi-tools' : 'bi-bell' }}"></i>
-                    </div>
-                    <div style="min-width:0;" class="flex-grow-1">
-                        <div class="d-flex align-items-center gap-2 mb-1 flex-wrap">
-                            <span class="room-badge-formal">
-                                Room {{ $urg->room?->room_number ?? '201' }}
-                            </span>
-                            @if($isUrgent)
-                            <span class="badge badge-status-urgent">Urgent</span>
-                            @else
-                            <span class="badge badge-status-high">High</span>
-                            @endif
-                            <span class="badge badge-status-dept">
-                                {{ $urg->department ?? ($urg->category?->name ?? 'Front Desk') }}
-                            </span>
-                            <span class="badge bg-{{ $urg->status_badge }}" style="font-size:0.65rem;">
-                                {{ str_replace('_', ' ', $urg->status) }}
-                            </span>
-                            @if($urg->is_sla_overdue)
-                            <span class="badge bg-danger" style="font-size:0.62rem; letter-spacing:0.04em;" title="Pending beyond SLA target">
-                                <i class="bi bi-alarm-fill me-1"></i>SLA OVERDUE
-                            </span>
-                            @endif
-                            @if($urg->aiTriage)
-                            <span style="font-size:0.7rem; color:var(--gold);" title="AI Triaged"><i class="bi bi-stars"></i></span>
-                            @endif
-                        </div>
-                        <div style="font-size:0.83rem; color:#F7F2E7; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
-                            {{ $urg->description }}
-                        </div>
-                        <div style="font-size:0.7rem; color:var(--muted); margin-top:2px;" class="d-flex align-items-center gap-2 flex-wrap">
-                            <span><i class="bi bi-clock me-1"></i>Logged {{ $urg->created_at->diffForHumans() }}</span>
-                            @if($urg->assignedTo)
-                            &bull; <span>Assigned to {{ $urg->assignedTo->name }}</span>
-                            @else
-                            &bull; <strong style="color:var(--gold);">Unassigned</strong>
-                            @endif
-                        </div>
-                    </div>
-                </div>
-                <div class="flex-shrink-0">
-                    <a href="{{ route('requests.show', $urg) }}" class="action-link-formal">
-                        Inspect &rarr;
-                    </a>
-                </div>
-            </div>
-        </div>
-        @endforeach
-    </div>
+    <a href="{{ route('dashboard', ['filter' => 'urgent']) }}" class="btn-ghost px-3 py-1 text-decoration-none text-nowrap" style="font-size:0.76rem;">
+        View Urgent &rarr;
+    </a>
 </div>
 @endif
 
