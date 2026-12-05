@@ -28,7 +28,7 @@ class DashboardController extends Controller
 
         $filter = $request->query('filter', 'all');
 
-        // Operations Dashboard: Strictly scoped to 24-hour operational cycle
+        // Operations Dashboard: All Open / Active items (+ last 24h resolved) so sidebar badges & KPIs always match
         $since24h = now()->subHours(24);
 
         $maintScope = function ($q) use ($isMaintOnly, $isHousekeepingOnly, $user) {
@@ -58,7 +58,7 @@ class DashboardController extends Controller
             })->count(),
         ];
 
-        // Active urgent requests queue (all unresolved urgent tickets)
+        // Active urgent requests queue (all open urgent tickets)
         $urgentRequests = ServiceRequest::with(['room', 'category', 'assignedTo', 'aiTriage'])
             ->tap($maintScope)
             ->whereRaw('LOWER(priority) = ?', ['urgent'])
@@ -66,13 +66,13 @@ class DashboardController extends Controller
             ->latest()
             ->get();
 
-        // Active & Recent Service / Maintenance Stream (all open tickets + last 24h resolved so Sidebar badge always matches!)
+        // Live Service & Maintenance Stream: All open requests + last 24h resolved
         $query = ServiceRequest::with(['room', 'category', 'assignedTo', 'aiTriage'])
-            ->tap($maintScope)
             ->where(function ($q) use ($since24h) {
                 $q->whereNotIn('status', ['resolved', 'closed'])
                   ->orWhere('created_at', '>=', $since24h);
-            });
+            })
+            ->tap($maintScope);
 
         // 1. KPI Filter tab
         switch ($filter) {
@@ -343,8 +343,7 @@ class DashboardController extends Controller
                 });
         }
 
-        // Current real-time system counts — ONE role-scoped aggregated query (SUM(CASE WHEN ...) per table).
-        // Open counts match the sidebar badge 1:1 (no 24h cutoff on still-open tickets).
+        // Current real-time system counts & active KPIs — ONE role-scoped aggregated query (SUM(CASE WHEN ...) per table).
         $since = now()->subHours(24)->toDateTimeString();
         $srWhere = '1=1';
         $srBindings = [$since, $since];

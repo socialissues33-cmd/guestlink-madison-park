@@ -177,7 +177,7 @@ class FoodOrderController extends Controller
     protected function ensureCanManageMenu(): void
     {
         if ($this->isMenuRestrictedRole()) {
-            abort(403, 'Times Square Menu pricing and dish availability are restricted to Restaurant and Admin personnel.');
+            abort(403, 'Times Square Menu pricing and availability are restricted to Kitchen and Admin personnel.');
         }
     }
 
@@ -185,9 +185,8 @@ class FoodOrderController extends Controller
     public function menuIndex()
     {
         if ($this->isMenuRestrictedRole()) {
-            $fallback = $this->isFoodRestrictedRole() ? 'dashboard' : 'food.orders';
-            return redirect()->route($fallback)
-                ->with('error', 'Times Square Menu management is restricted to Restaurant and Admin personnel.');
+            return redirect()->route('dashboard')
+                ->with('error', 'Times Square Menu management is restricted to Kitchen and Admin personnel.');
         }
 
         $categories = FoodCategory::with('foodItems')->get();
