@@ -94,27 +94,27 @@
         @endphp
         <a href="{{ route('requests.index', array_merge(request()->except(['status', 'priority', 'assigned', 'type', 'page']), [])) }}"
            class="filter-segment-btn {{ $currStatus === '' && !$currPriority && !$currAssigned && $currType === '' ? 'active' : '' }}">
-            <i class="bi bi-collection-fill me-1"></i> All Requests ({{ $requests->total() }})
+            <i class="bi bi-inbox me-1"></i> All Requests ({{ $requests->total() }})
         </a>
         <a href="{{ route('requests.index', array_merge(request()->except(['status', 'priority', 'assigned', 'type', 'page']), ['assigned' => 'me'])) }}"
            class="filter-segment-btn {{ $currAssigned === 'me' ? 'active' : '' }}">
-            <i class="bi bi-person-check-fill me-1 text-gold"></i> My Assigned
+            <i class="bi bi-person-check me-1"></i> My Assigned
         </a>
         <a href="{{ route('requests.index', array_merge(request()->except(['status', 'priority', 'assigned', 'type', 'page']), ['status' => 'pending'])) }}"
            class="filter-segment-btn {{ $currStatus === 'pending' ? 'active' : '' }}">
-            <i class="bi bi-hourglass-split me-1 text-warning"></i> Pending Triage
+            <i class="bi bi-clock me-1"></i> Pending
         </a>
         <a href="{{ route('requests.index', array_merge(request()->except(['status', 'priority', 'assigned', 'type', 'page']), ['priority' => 'Urgent'])) }}"
            class="filter-segment-btn {{ $currPriority === 'Urgent' ? 'active' : '' }}">
-            <i class="bi bi-exclamation-circle text-danger me-1"></i> Urgent Only
+            <i class="bi bi-exclamation-circle me-1"></i> Urgent
         </a>
         <a href="{{ route('requests.index', array_merge(request()->except(['status', 'priority', 'assigned', 'type', 'page']), ['status' => 'in_progress'])) }}"
            class="filter-segment-btn {{ $currStatus === 'in_progress' ? 'active' : '' }}">
-            <i class="bi bi-gear-wide-connected me-1 text-info"></i> In Progress
+            <i class="bi bi-arrow-repeat me-1"></i> In Progress
         </a>
         <a href="{{ route('requests.index', array_merge(request()->except(['status', 'priority', 'assigned', 'type', 'page']), ['status' => 'resolved'])) }}"
            class="filter-segment-btn {{ $currStatus === 'resolved' ? 'active' : '' }}">
-            <i class="bi bi-check-circle-fill me-1 text-success"></i> Resolved
+            <i class="bi bi-check2-circle me-1"></i> Resolved
         </a>
     </div>
 
