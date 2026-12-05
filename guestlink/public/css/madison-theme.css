@@ -3782,6 +3782,10 @@ html[data-theme="light"] body .page-content [style*="color:#bae6fd" i],
 html[data-theme="light"] body .page-content [style*="color:#7dd3fc" i] {
     color: #0369A1 !important;
 }
+html[data-theme="light"] body .mp-shell .bg-\[\#0C1220\] {
+    background: #F1F5F9 !important;
+    border-color: #CBD5E1 !important;
+}
 html[data-theme="light"] body .deck-formal-title {
     color: #0F172A !important;
 }

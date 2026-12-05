@@ -39,7 +39,21 @@
     {{-- 1. Shared Sticky Frosted Header --}}
     @include('guest.partials.header', ['subtitle' => 'Room Repairs'])
 
-    <div class="px-4 pt-4 space-y-5">
+    <div class="px-4 pt-4 space-y-4">
+
+        {{-- Standard 2-Tab Switcher: Guest Services vs Room Repairs --}}
+        <div class="grid grid-cols-2 gap-1.5 p-1 rounded-2xl bg-[#0C1220] border border-[color:var(--mp-hairline-md)]">
+            <a href="{{ route('guest.service', $token) }}"
+               class="py-2 px-3 rounded-xl text-xs font-semibold inline-flex items-center justify-center gap-1.5 text-[#8C94A4] hover:text-[#F6F1E7] border border-transparent transition-colors">
+                <i class="bi bi-bell"></i>
+                <span>Guest Services</span>
+            </a>
+            <a href="{{ route('guest.maintenance', $token) }}" aria-current="page"
+               class="py-2 px-3 rounded-xl text-xs font-semibold inline-flex items-center justify-center gap-1.5 bg-[rgba(201,162,74,0.16)] border border-[rgba(201,162,74,0.45)] text-[color:var(--mp-gold-bright)]">
+                <i class="bi bi-wrench-adjustable"></i>
+                <span>Room Repairs</span>
+            </a>
+        </div>
 
         {{-- Editorial Hero Banner --}}
         <section class="mp-page-hero p-5 min-h-[126px] flex flex-col justify-end"
