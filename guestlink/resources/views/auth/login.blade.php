@@ -56,16 +56,16 @@
             z-index: 0;
             opacity: 1;
             background-image:
-                linear-gradient(90deg, rgba(7, 11, 18, 0.72) 0%, rgba(7, 11, 18, 0.42) 52%, rgba(7, 11, 18, 0.88) 86%, #070B12 100%),
-                linear-gradient(180deg, rgba(7, 11, 18, 0.62) 0%, rgba(7, 11, 18, 0.25) 45%, rgba(7, 11, 18, 0.88) 100%),
+                linear-gradient(90deg, rgba(7, 11, 18, 0.28) 0%, rgba(7, 11, 18, 0.24) 55%, rgba(7, 11, 18, 0.86) 86%, #070B12 100%),
+                linear-gradient(180deg, rgba(7, 11, 18, 0.45) 0%, rgba(7, 11, 18, 0.08) 42%, rgba(7, 11, 18, 0.55) 74%, rgba(7, 11, 18, 0.92) 100%),
                 url('{{ asset("images/hotel/madison-entrance-night2-wide.jpg") }}');
         }
         .stage-bg-day {
             z-index: 1;
             opacity: 0;
             background-image:
-                linear-gradient(90deg, rgba(15, 23, 42, 0.56) 0%, rgba(15, 23, 42, 0.24) 46%, rgba(15, 23, 42, 0.0) 74%),
-                linear-gradient(180deg, rgba(255, 255, 255, 0.12) 0%, rgba(255, 255, 255, 0.0) 24%, rgba(15, 23, 42, 0.30) 60%, rgba(15, 23, 42, 0.72) 100%),
+                linear-gradient(90deg, rgba(15, 23, 42, 0.20) 0%, rgba(15, 23, 42, 0.06) 46%, rgba(15, 23, 42, 0.0) 74%),
+                linear-gradient(180deg, rgba(255, 255, 255, 0.08) 0%, rgba(255, 255, 255, 0.0) 35%, rgba(15, 23, 42, 0.16) 68%, rgba(15, 23, 42, 0.72) 100%),
                 url('{{ asset("images/hotel/madison-entrance-daylight-wide.jpg") }}?v={{ @filemtime(public_path("images/hotel/madison-entrance-daylight-wide.jpg")) }}');
             -webkit-mask-image: linear-gradient(90deg, #000 0%, #000 62%, rgba(0, 0, 0, 0.58) 78%, rgba(0, 0, 0, 0.14) 91%, transparent 100%);
             mask-image: linear-gradient(90deg, #000 0%, #000 62%, rgba(0, 0, 0, 0.58) 78%, rgba(0, 0, 0, 0.14) 91%, transparent 100%);
@@ -91,25 +91,21 @@
         }
         .stage-top, .stage-mid, .stage-bottom { position: relative; z-index: 2; }
         .stage-mid {
-            margin: auto 0;
-            padding: 1.5rem 0;
-            max-width: 460px;
-        }
-        .stage-divider {
-            width: 44px;
-            height: 1px;
-            background: rgba(201, 162, 74, 0.55);
-            margin: 1.25rem 0 1rem;
+            margin-top: auto;
+            margin-bottom: 1.15rem;
+            padding: 0;
+            max-width: 420px;
         }
         .stage-depts {
             display: flex;
             flex-wrap: wrap;
             align-items: center;
-            gap: 0.45rem 0.75rem;
-            font-size: 0.76rem;
+            gap: 0.35rem 0.55rem;
+            font-size: 0.74rem;
             font-weight: 500;
-            letter-spacing: 0.04em;
+            letter-spacing: 0.03em;
             color: #C8C2B5;
+            margin-top: 0.45rem;
         }
         .stage-depts .dot {
             color: #C9A24A;
@@ -136,22 +132,22 @@
         }
 
         .stage-eyebrow {
-            display: inline-flex; align-items: center; gap: 0.5rem;
-            font-size: 0.72rem; letter-spacing: 0.12em; text-transform: uppercase;
+            display: inline-flex; align-items: center; gap: 0.45rem;
+            font-size: 0.65rem; letter-spacing: 0.14em; text-transform: uppercase;
             color: #D4AF56; font-weight: 600;
-            margin-bottom: 1rem;
+            margin-bottom: 0.45rem;
         }
         .stage-eyebrow::before {
-            content: ''; width: 20px; height: 1px; background: #C9A24A;
+            content: ''; width: 14px; height: 1px; background: #C9A24A;
         }
         .stage-headline {
             font-family: 'Playfair Display', Georgia, serif;
-            font-size: clamp(2rem, 3.2vw, 2.85rem);
+            font-size: clamp(1.35rem, 1.85vw, 1.65rem);
             font-weight: 600;
-            line-height: 1.12;
+            line-height: 1.2;
             color: #F6F1E7;
-            margin: 0 0 1rem;
-            max-width: 16ch;
+            margin: 0;
+            max-width: 24ch;
         }
         .stage-headline em {
             font-style: normal;
@@ -555,8 +551,6 @@
         <div class="stage-mid">
             <div class="stage-eyebrow">GuestLink Staff Portal</div>
             <h1 class="stage-headline">Hotel Operations &amp; <em>Guest Services</em></h1>
-            <p class="stage-copy">Manage guest requests, dining orders, and room maintenance from one workspace.</p>
-            <div class="stage-divider" aria-hidden="true"></div>
             <div class="stage-depts">
                 <span>Front Desk</span>
                 <span class="dot">&middot;</span>
