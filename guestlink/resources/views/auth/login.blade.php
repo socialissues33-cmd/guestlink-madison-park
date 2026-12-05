@@ -56,8 +56,8 @@
             z-index: 0;
             opacity: 1;
             background-image:
-                linear-gradient(90deg, rgba(7, 11, 18, 0.24) 0%, rgba(7, 11, 18, 0.34) 56%, rgba(7, 11, 18, 0.86) 85%, #070B12 100%),
-                linear-gradient(180deg, rgba(7, 11, 18, 0.68) 0%, rgba(7, 11, 18, 0.32) 42%, rgba(7, 11, 18, 0.92) 100%),
+                linear-gradient(90deg, rgba(7, 11, 18, 0.56) 0%, rgba(7, 11, 18, 0.28) 52%, rgba(7, 11, 18, 0.86) 85%, #070B12 100%),
+                linear-gradient(180deg, rgba(7, 11, 18, 0.58) 0%, rgba(7, 11, 18, 0.24) 44%, rgba(7, 11, 18, 0.88) 100%),
                 url('{{ asset("images/hotel/madison-entrance-night2-wide.jpg") }}');
         }
         .stage-bg-day {
@@ -93,70 +93,29 @@
         .stage-mid {
             margin: auto 0;
             padding: 1.5rem 0;
+            max-width: 460px;
         }
-        .stage-dept-grid {
-            display: grid;
-            grid-template-columns: repeat(3, minmax(0, 1fr));
-            gap: 0.75rem;
-            margin-top: 1.75rem;
-            max-width: 520px;
-        }
-        .stage-dept-tile {
-            padding: 0.9rem 0.95rem;
-            border-radius: 14px;
-            background: rgba(9, 14, 24, 0.72);
-            border: 1px solid rgba(201, 162, 74, 0.22);
-            backdrop-filter: blur(14px);
-            -webkit-backdrop-filter: blur(14px);
-        }
-        .stage-dept-ico {
-            width: 30px;
-            height: 30px;
-            border-radius: 8px;
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            background: rgba(201, 162, 74, 0.14);
-            border: 1px solid rgba(201, 162, 74, 0.3);
-            color: #E6CA7A;
-            font-size: 0.85rem;
-            margin-bottom: 0.6rem;
-        }
-        .stage-dept-title {
-            font-size: 0.8rem;
-            font-weight: 600;
-            color: #F6F1E7;
-            line-height: 1.25;
-        }
-        .stage-dept-sub {
-            font-size: 0.7rem;
-            color: #98A0AE;
-            margin-top: 3px;
-            line-height: 1.35;
-        }
-        .stage-foot-row {
+        .stage-dept-line {
             display: flex;
+            flex-wrap: wrap;
             align-items: center;
-            justify-content: space-between;
-            gap: 1rem;
-            max-width: 520px;
-            font-size: 0.74rem;
-            color: #8C94A4;
-            letter-spacing: 0.04em;
+            gap: 0.55rem 0.9rem;
+            margin-top: 1.6rem;
+            padding-top: 1.25rem;
+            border-top: 1px solid rgba(246, 241, 231, 0.14);
+            font-size: 0.78rem;
+            font-weight: 500;
+            color: #C8C2B5;
+            letter-spacing: 0.02em;
         }
-        .stage-status-pill {
+        .stage-dept-line span {
             display: inline-flex;
             align-items: center;
-            gap: 0.42rem;
-            font-size: 0.72rem;
-            color: #A7F3D0;
-            font-weight: 500;
+            gap: 0.4rem;
         }
-        .stage-status-dot {
-            width: 6px;
-            height: 6px;
-            border-radius: 999px;
-            background: #34D399;
+        .stage-dept-line i {
+            color: #D4AF56;
+            font-size: 0.8rem;
         }
         @media (prefers-reduced-motion: reduce) {
             .stage-bg-day, .stage-bg-night { transition: none !important; }
@@ -485,25 +444,13 @@
             font-weight: 500;
             text-shadow: 0 1px 8px rgba(15, 23, 42, 0.75);
         }
-        html[data-theme="light"] .stage-dept-tile {
-            background: rgba(255, 255, 255, 0.84);
-            border-color: rgba(216, 209, 194, 0.92);
-            box-shadow: 0 10px 26px -12px rgba(15, 23, 42, 0.25);
+        html[data-theme="light"] .stage-dept-line {
+            border-top-color: rgba(255, 255, 255, 0.28);
+            color: #F8FAFC;
+            text-shadow: 0 1px 10px rgba(15, 23, 42, 0.82);
         }
-        html[data-theme="light"] .stage-dept-ico {
-            background: #FDF7E7;
-            border-color: #D4B25E;
-            color: #8A5E0A;
-        }
-        html[data-theme="light"] .stage-dept-title {
-            color: #0F172A;
-        }
-        html[data-theme="light"] .stage-dept-sub {
-            color: #475569;
-        }
-        html[data-theme="light"] .stage-status-pill {
-            color: #D1FAE5;
-            text-shadow: 0 1px 8px rgba(15, 23, 42, 0.75);
+        html[data-theme="light"] .stage-dept-line i {
+            color: #F7DF94;
         }
         html[data-theme="light"] .auth-panel {
             background: transparent;
@@ -608,34 +555,19 @@
         <div class="stage-mid">
             <div class="stage-eyebrow">GuestLink Staff System</div>
             <h1 class="stage-headline">Hotel Operations &amp; <em>Guest Services</em></h1>
-            <p class="stage-copy">Manage guest requests, dining orders, and room maintenance across all hotel departments.</p>
+            <p class="stage-copy">Unified workspace for Front Desk, Dining, Housekeeping, and Engineering.</p>
 
-            <div class="stage-dept-grid">
-                <div class="stage-dept-tile">
-                    <div class="stage-dept-ico"><i class="bi bi-bell"></i></div>
-                    <div class="stage-dept-title">Front Desk</div>
-                    <div class="stage-dept-sub">Requests &amp; live guest chat</div>
-                </div>
-                <div class="stage-dept-tile">
-                    <div class="stage-dept-ico"><i class="bi bi-cup-hot"></i></div>
-                    <div class="stage-dept-title">Times Square</div>
-                    <div class="stage-dept-sub">In-room dining queue</div>
-                </div>
-                <div class="stage-dept-tile">
-                    <div class="stage-dept-ico"><i class="bi bi-wrench-adjustable"></i></div>
-                    <div class="stage-dept-title">Engineering</div>
-                    <div class="stage-dept-sub">Repairs &amp; room upkeep</div>
-                </div>
+            <div class="stage-dept-line">
+                <span><i class="bi bi-bell"></i> Front Desk</span>
+                <span><i class="bi bi-cup-hot"></i> Dining</span>
+                <span><i class="bi bi-stars"></i> Housekeeping</span>
+                <span><i class="bi bi-wrench-adjustable"></i> Engineering</span>
             </div>
         </div>
 
         <div class="stage-bottom">
-            <div class="stage-foot-row">
-                <span>&copy; {{ date('Y') }} Madison Park Hotel &amp; Residences &middot; GuestLink</span>
-                <span class="stage-status-pill">
-                    <span class="stage-status-dot"></span>
-                    <span>System Online</span>
-                </span>
+            <div style="font-size:0.74rem; color:#8C94A4; letter-spacing:0.05em;">
+                &copy; {{ date('Y') }} Madison Park Hotel &amp; Residences &middot; GuestLink
             </div>
         </div>
     </aside>
