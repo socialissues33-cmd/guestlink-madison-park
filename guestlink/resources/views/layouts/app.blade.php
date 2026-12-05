@@ -1691,54 +1691,45 @@ function prependRequestTableRow(req) {
     tr.title = `Click row to inspect Request #${req.reference_number}`;
 
     const photoIcon = req.has_photo ? '<i class="bi bi-camera me-1" title="Guest attached photo evidence" style="color:#C9A24A; font-size:0.82rem;"></i>' : '';
-    const urgentBadgeStyle = prioLower === 'urgent' ? 'background:#ef4444 !important;' : '';
+    const prioColor = prioLower === 'urgent' ? '#ef4444' : (prioLower === 'high' ? '#d97706' : (prioLower === 'medium' ? '#3b82f6' : '#94a3b8'));
+    const typeText = typeLower === 'maintenance' ? 'Maintenance' : 'Service';
+    const typeIco  = typeLower === 'maintenance' ? 'bi-tools' : 'bi-bell';
 
     tr.innerHTML = `
-        <td>
-            <a href="${escapeHtml(req.view_url)}" style="text-decoration:none;" onclick="event.stopPropagation();">
-                <code style="color:#C9A84C; font-size:0.78rem; font-weight:700;">${escapeHtml(req.reference_number)}</code>
+        <td style="white-space:nowrap;">
+            <div class="req-room-title">Room ${escapeHtml(req.room_number)}</div>
+            <a href="${escapeHtml(req.view_url)}" class="text-decoration-none" onclick="event.stopPropagation();">
+                <code style="color:var(--mp-gold); font-size:0.72rem; font-weight:600;">${escapeHtml(req.reference_number)}</code>
             </a>
         </td>
-        <td>
-            <span class="room-badge-formal">
-                Room ${escapeHtml(req.room_number)}
-            </span>
-        </td>
-        <td>
-            <span style="font-size:0.82rem; white-space:nowrap;">
-                ${escapeHtml(req.type_label)}
-            </span>
-        </td>
-        <td style="max-width:240px;">
-            <div style="font-size:0.82rem; color:#fff; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
+        <td style="max-width:300px;">
+            <div class="req-desc-title text-truncate">
                 ${photoIcon}
                 ${escapeHtml(req.description)}
             </div>
-            <div style="font-size:0.72rem; color:#8899AA;">By: ${escapeHtml(req.guest_name)}</div>
+            <div class="req-sub-meta text-truncate">
+                <i class="bi ${typeIco} me-1"></i>${typeText} &middot; ${escapeHtml(req.guest_name)}
+            </div>
         </td>
-        <td>
-            <span class="badge bg-${escapeHtml(req.status_badge)}" style="border-radius:20px; font-size:0.72rem; padding:0.35rem 0.65rem; text-transform:uppercase; letter-spacing:0.5px;">
+        <td style="white-space:nowrap;">
+            <div class="req-dept-text">${escapeHtml(req.department)}</div>
+        </td>
+        <td style="white-space:nowrap;">
+            <span class="req-prio-indicator ${prioLower === 'urgent' ? 'is-urgent' : (prioLower === 'high' ? 'is-high' : '')}">
+                <span class="req-prio-dot" style="background:${prioColor};"></span>
+                <span>${escapeHtml(prioLabel)}</span>
+            </span>
+        </td>
+        <td style="white-space:nowrap;">
+            <span class="badge bg-${escapeHtml(req.status_badge)}">
                 ${escapeHtml(statusLower.replace('_', ' '))}
             </span>
         </td>
-        <td>
-            <span class="badge bg-${escapeHtml(req.priority_badge)}" style="border-radius:6px; font-size:0.72rem; padding:0.3rem 0.6rem; ${urgentBadgeStyle}">
-                ${escapeHtml(prioLabel)}
-            </span>
-        </td>
-        <td class="d-none d-xxl-table-cell">
-            <span class="ai-badge" title="AI Assessed">
-                <i class="bi bi-stars me-1"></i>Pending
-            </span>
-        </td>
-        <td style="font-size:0.78rem; color:#8899AA;">
-            ${escapeHtml(req.department)}
-        </td>
-        <td class="d-none d-xxl-table-cell" style="font-size:0.75rem; color:#8899AA; white-space:nowrap;">
+        <td class="req-sub-meta d-none d-xl-table-cell" style="white-space:nowrap;">
             ${escapeHtml(req.created_at_human)}
         </td>
-        <td style="text-align:right;" onclick="event.stopPropagation();">
-            <a href="${escapeHtml(req.view_url)}" class="btn-ghost px-2 py-1 text-decoration-none" style="font-size:0.75rem; white-space:nowrap;">
+        <td style="text-align:right; white-space:nowrap;" onclick="event.stopPropagation();">
+            <a href="${escapeHtml(req.view_url)}" class="action-link-formal">
                 Inspect &rarr;
             </a>
         </td>

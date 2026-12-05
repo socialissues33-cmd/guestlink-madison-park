@@ -187,48 +187,48 @@
     </div>
 </div>
 
-{{-- Search & Filters Bar --}}
+{{-- Streamlined Single-Row Search & Filters Bar --}}
+@php
+    $hasReqFilters = request('search') || request('department') || request('type') || request('status') || request('priority');
+@endphp
 <div class="table-card mb-3 p-3">
     <form method="GET" action="{{ route('requests.index') }}" id="requestsFilterForm">
         @if(request('period'))
         <input type="hidden" name="period" value="{{ request('period') }}">
         @endif
-        <div class="row g-2 align-items-end">
-            <div class="col-12 col-md-4 col-xl-2">
-                <label class="form-label">Live Search</label>
+        <div class="row g-2 align-items-center">
+            <div class="col-12 col-md-4 col-xl-3">
                 <div class="search-control-wrap">
                     <i class="bi bi-search"></i>
                     <input type="text"
                            id="requestsSearchInput"
                            name="search"
                            class="form-control"
-                           placeholder="Ref #, room..."
+                           placeholder="Search ref #, room, or issue..."
+                           aria-label="Search requests"
                            value="{{ request('search') }}"
                            onkeyup="liveFilterRequests(this.value)"
-                           autocomplete="off">
+                           autocomplete="off"
+                           style="height:38px;">
                 </div>
             </div>
             <div class="col-6 col-md-4 col-xl-2">
-                <label class="form-label">Department</label>
-                <select id="requestsDeptSelect" name="department" class="form-select" onchange="liveFilterRequests()">
-                    <option value="">All Depts</option>
+                <select id="requestsDeptSelect" name="department" aria-label="Filter by department" class="form-select" onchange="liveFilterRequests()" style="height:38px; font-size:0.82rem;">
+                    <option value="">All Departments</option>
                     @foreach(['Front Desk', 'Maintenance', 'Housekeeping'] as $deptOpt)
                     <option value="{{ $deptOpt }}" {{ strcasecmp((string) request('department'), $deptOpt) === 0 ? 'selected' : '' }}>{{ $deptOpt }}</option>
                     @endforeach
                 </select>
             </div>
             <div class="col-6 col-md-4 col-xl-2">
-                <label class="form-label">Type</label>
-                <select id="requestsTypeSelect" name="type" class="form-select" onchange="liveFilterRequests()">
+                <select id="requestsTypeSelect" name="type" aria-label="Filter by type" class="form-select" onchange="liveFilterRequests()" style="height:38px; font-size:0.82rem;">
                     <option value="">All Types</option>
-                    <option value="event" {{ request('type') === 'event' ? 'selected' : '' }}>Event / Appt</option>
                     <option value="service" {{ request('type') === 'service' ? 'selected' : '' }}>Service</option>
                     <option value="maintenance" {{ request('type') === 'maintenance' ? 'selected' : '' }}>Maintenance</option>
                 </select>
             </div>
             <div class="col-6 col-md-4 col-xl-2">
-                <label class="form-label">Status</label>
-                <select id="requestsStatusSelect" name="status" class="form-select" onchange="liveFilterRequests()">
+                <select id="requestsStatusSelect" name="status" aria-label="Filter by status" class="form-select" onchange="liveFilterRequests()" style="height:38px; font-size:0.82rem;">
                     <option value="">All Statuses</option>
                     @foreach(['pending','assigned','in_progress','resolved','closed'] as $s)
                     <option value="{{ $s }}" {{ request('status') === $s ? 'selected' : '' }}>{{ ucwords(str_replace('_',' ',$s)) }}</option>
@@ -236,41 +236,39 @@
                 </select>
             </div>
             <div class="col-6 col-md-4 col-xl-2">
-                <label class="form-label">Priority</label>
-                <select id="requestsPrioritySelect" name="priority" class="form-select" onchange="liveFilterRequests()">
+                <select id="requestsPrioritySelect" name="priority" aria-label="Filter by priority" class="form-select" onchange="liveFilterRequests()" style="height:38px; font-size:0.82rem;">
                     <option value="">All Priorities</option>
                     @foreach(['Low','Medium','High','Urgent'] as $p)
                     <option value="{{ $p }}" {{ strcasecmp((string) request('priority'), $p) === 0 ? 'selected' : '' }}>{{ $p }}</option>
                     @endforeach
                 </select>
             </div>
-            <div class="col-12 col-md-4 col-xl-2 d-flex gap-2">
-                <button type="submit" class="btn-gold flex-fill d-inline-flex align-items-center justify-content-center gap-1 text-nowrap" style="height:40px;">
+            <div class="col-12 col-md-4 col-xl-1 d-flex gap-1.5">
+                <button type="submit" class="btn-gold flex-fill d-inline-flex align-items-center justify-content-center gap-1 text-nowrap" style="height:38px; font-size:0.82rem;">
                     <i class="bi bi-funnel"></i><span>Apply</span>
                 </button>
-                <a href="{{ route('requests.index', ['period' => $period]) }}" class="btn-ghost px-3 d-inline-flex align-items-center justify-content-center text-decoration-none text-nowrap" style="height:40px;">
-                    Reset
+                @if($hasReqFilters)
+                <a href="{{ route('requests.index', ['period' => $period]) }}" class="btn-ghost px-2.5 d-inline-flex align-items-center justify-content-center text-decoration-none text-nowrap" style="height:38px; font-size:0.8rem;" title="Reset filters">
+                    <i class="bi bi-x-lg"></i>
                 </a>
+                @endif
             </div>
         </div>
     </form>
 </div>
 
-{{-- Table --}}
+{{-- Clean 7-Column Scannable Requests Table (1 Status Pill per Row — Zero Badge Soup) --}}
 <div class="table-card">
     <div class="table-responsive">
         <table class="data-table align-middle" id="requestsTable">
             <thead>
                 <tr>
-                    <th>Reference</th>
-                    <th>Room</th>
-                    <th>Type</th>
-                    <th>Guest &amp; Request</th>
-                    <th>Status</th>
-                    <th>Priority</th>
-                    <th class="d-none d-xxl-table-cell">AI Triage</th>
+                    <th>Ticket</th>
+                    <th>Request</th>
                     <th>Department</th>
-                    <th class="d-none d-xxl-table-cell">Time</th>
+                    <th>Priority</th>
+                    <th>Status</th>
+                    <th class="d-none d-xl-table-cell">Time</th>
                     <th style="text-align:right;">Action</th>
                 </tr>
             </thead>
@@ -302,8 +300,16 @@
                         }
                     }
                     $rowHighlightStyle = $isUrgentRow
-                        ? 'background:rgba(244,63,94,0.04);'
-                        : ($isHighRow ? 'background:rgba(245,158,11,0.03);' : '');
+                        ? 'background:rgba(244,63,94,0.035);'
+                        : '';
+                    $prioDotColor = match ($prioLower) {
+                        'urgent' => '#ef4444',
+                        'high'   => '#d97706',
+                        'medium' => '#3b82f6',
+                        default  => '#94a3b8',
+                    };
+                    $typeLabel = $isEventRow ? 'Event' : ucfirst($req->type);
+                    $typeIcon  = $isEventRow ? 'bi-calendar2-event' : ($req->type === 'maintenance' ? 'bi-tools' : 'bi-bell');
                 @endphp
                 <tr class="clickable-request-row"
                     data-ref="{{ $req->reference_number }}"
@@ -313,87 +319,59 @@
                     data-status="{{ strtolower($req->status ?? '') }}"
                     data-priority="{{ strtolower($req->priority ?? '') }}"
                     onclick="window.location='{{ route('requests.show', $req) }}'"
-                    title="Click row to inspect Request #{{ $req->reference_number }}"
+                    title="Inspect Request #{{ $req->reference_number }}"
                     style="{{ $rowHighlightStyle }}">
-                    <td>
-                        <a href="{{ route('requests.show', $req) }}" style="text-decoration:none;" onclick="event.stopPropagation();">
-                            <code style="color:var(--mp-gold); font-size:0.78rem; font-weight:600;">{{ $req->reference_number }}</code>
+                    <td style="white-space:nowrap;">
+                        <div class="req-room-title">Room {{ $req->room?->room_number ?? '201' }}</div>
+                        <a href="{{ route('requests.show', $req) }}" class="text-decoration-none" onclick="event.stopPropagation();">
+                            <code style="color:var(--mp-gold); font-size:0.72rem; font-weight:600;">{{ $req->reference_number }}</code>
                         </a>
                     </td>
-                    <td style="white-space:nowrap;">
-                        <span class="room-badge-formal">
-                            Room {{ $req->room?->room_number ?? '201' }}
-                        </span>
-                    </td>
-                    <td style="white-space:nowrap;">
-                        @if($isEventRow)
-                        <span class="small" style="color:#E6CA7A; white-space:nowrap; font-weight:500;">
-                            <i class="bi bi-calendar2-event me-1 opacity-75"></i> Event
-                        </span>
-                        @else
-                        <span class="small text-secondary" style="white-space:nowrap;">
-                            <i class="bi {{ $req->type === 'maintenance' ? 'bi-tools' : 'bi-bell' }} me-1 opacity-75"></i>
-                            {{ ucfirst($req->type) }}
-                        </span>
-                        @endif
-                    </td>
-                    <td style="max-width:225px;">
-                        <div style="font-size:0.8rem; color:#fff; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
+                    <td style="max-width:300px;">
+                        <div class="req-desc-title text-truncate">
                             @if(!empty($req->photo_path))
                             <i class="bi bi-camera me-1" style="color:var(--mp-gold);" title="Photo attached"></i>
                             @endif
                             {{ $eventRowSummary ?: $req->description }}
                         </div>
-                        @if($req->guest_name)
-                        <div class="text-secondary small text-truncate">By: {{ $req->guest_name }}</div>
+                        <div class="req-sub-meta text-truncate">
+                            <i class="bi {{ $typeIcon }} me-1"></i>{{ $typeLabel }}
+                            @if($req->guest_name)
+                                &middot; {{ $req->guest_name }}
+                            @endif
+                        </div>
+                    </td>
+                    <td style="white-space:nowrap;">
+                        <div class="req-dept-text">{{ $req->department ?? 'Front Desk' }}</div>
+                        @if($req->assignedTo)
+                        <div class="req-sub-meta">{{ $req->assignedTo->name }}</div>
                         @endif
                     </td>
-                    <td>
+                    <td style="white-space:nowrap;">
+                        @if($req->priority)
+                        <span class="req-prio-indicator {{ $isUrgentRow ? 'is-urgent' : ($isHighRow ? 'is-high' : '') }}">
+                            <span class="req-prio-dot" style="background:{{ $prioDotColor }};"></span>
+                            <span>{{ ucfirst($prioLower) }}</span>
+                        </span>
+                        @else
+                        <span class="req-sub-meta">—</span>
+                        @endif
+                    </td>
+                    <td style="white-space:nowrap;">
                         <span class="badge bg-{{ $req->status_badge }}">
                             {{ $req->display_status }}
                         </span>
                     </td>
-                    <td>
-                        @if($isUrgentRow)
-                        <span class="badge badge-status-urgent">Urgent</span>
-                        @elseif($isHighRow)
-                        <span class="badge badge-status-high">High</span>
-                        @elseif($req->priority)
-                        <span class="badge badge-status-dept">{{ $req->priority }}</span>
-                        @else
-                        <span class="text-secondary opacity-50">—</span>
-                        @endif
-                    </td>
-                    <td class="d-none d-xxl-table-cell">
-                        @if($req->aiTriage)
-                        <span class="badge badge-status-dept" title="AI Assessed: {{ $req->aiTriage->suggested_priority }} priority">
-                            <i class="bi bi-stars me-1" style="color:var(--mp-gold);"></i>{{ ucfirst($req->aiTriage->status) }}
-                        </span>
-                        @else
-                        <span class="text-secondary opacity-50">—</span>
-                        @endif
-                    </td>
-                    <td>
-                        <span class="badge badge-status-dept">
-                            {{ $req->department ?? 'Front Desk' }}
-                        </span>
-                        @if($req->assignedTo)
-                        <div class="text-secondary small mt-1" style="font-size:0.7rem; white-space:nowrap;">
-                            <i class="bi bi-person me-1"></i>{{ $req->assignedTo->name }}
-                        </div>
-                        @endif
-                    </td>
-                    <td class="text-secondary small d-none d-xxl-table-cell" style="white-space:nowrap;">
-                        <i class="bi bi-clock me-1 opacity-50"></i>{{ $req->created_at->diffForHumans() }}
+                    <td class="req-sub-meta d-none d-xl-table-cell" style="white-space:nowrap;">
+                        {{ $req->created_at->diffForHumans() }}
                     </td>
                     <td style="text-align:right; white-space:nowrap;" onclick="event.stopPropagation();">
                         <div class="d-inline-flex align-items-center gap-2">
                             <a href="{{ route('requests.show', $req) }}#staffChatCard"
-                               class="badge text-decoration-none d-inline-flex align-items-center gap-1"
-                               style="background:{{ ($req->unread_guest_messages_count ?? 0) > 0 ? 'rgba(201,168,76,0.25)' : 'rgba(255,255,255,0.06)' }}; border:1px solid {{ ($req->unread_guest_messages_count ?? 0) > 0 ? 'rgba(201,168,76,0.6)' : 'rgba(255,255,255,0.15)' }}; color:{{ ($req->unread_guest_messages_count ?? 0) > 0 ? '#E8D08D' : '#CBD5E1' }}; font-size:0.72rem; padding:0.35rem 0.65rem; border-radius:14px;"
-                               title="Open Live Guest & AI Chat ({{ $req->messages_count ?? 0 }} messages)">
+                               class="req-chat-link {{ ($req->unread_guest_messages_count ?? 0) > 0 ? 'has-unread' : '' }}"
+                               title="Open Guest Chat ({{ $req->messages_count ?? 0 }} messages)">
                                 <i class="bi bi-chat-dots"></i>
-                                <span>Chat ({{ $req->messages_count ?? 0 }})</span>
+                                <span>{{ $req->messages_count ?? 0 }}</span>
                             </a>
                             <a href="{{ route('requests.show', $req) }}" class="action-link-formal">
                                 Inspect &rarr;
@@ -403,7 +381,7 @@
                 </tr>
                 @empty
                 <tr id="reqEmptyRow">
-                    <td colspan="10" style="text-align:center; color:#8899AA; padding:3rem 1rem;">
+                    <td colspan="7" style="text-align:center; color:#8899AA; padding:3rem 1rem;">
                         <div class="table-empty-sticky">
                             <div style="font-size:1.75rem; margin-bottom:0.5rem; opacity:0.55;"><i class="bi bi-inbox"></i></div>
                             No requests found matching criteria.
@@ -471,7 +449,7 @@
                 dynamicEmpty = document.createElement('tr');
                 dynamicEmpty.id = 'reqLiveNoMatchRow';
                 dynamicEmpty.innerHTML = `
-                    <td colspan="10" style="text-align:center; color:#8899AA; padding:2.75rem 1rem;">
+                    <td colspan="7" style="text-align:center; color:#8899AA; padding:2.75rem 1rem;">
                         <i class="bi bi-funnel d-block mb-2" style="font-size:1.6rem; opacity:0.55; color:#C9A24A;"></i>
                         <div style="font-size:0.88rem; color:#F6F1E7; font-weight:600;">No requests match your selected filters.</div>
                         <div style="font-size:0.75rem; color:#8899AA; margin-top:0.25rem;">Try choosing a different department, status, or priority, or click Apply to query all pages.</div>
