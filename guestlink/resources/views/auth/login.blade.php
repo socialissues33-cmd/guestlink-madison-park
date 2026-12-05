@@ -513,19 +513,9 @@
             </a>
         </div>
 
-        <div class="stage-mid">
-            <div class="stage-eyebrow">GuestLink Operations Suite</div>
-            <h1 class="stage-headline">
-                Quiet hospitality, <em>orchestrated</em> in real time.
-            </h1>
-            <p class="stage-copy">
-                Unified front desk triage, kitchen order dispatch, engineering photo diagnostics, and executive reporting &mdash; built for Madison Park staff.
-            </p>
-        </div>
-
         <div class="stage-bottom">
             <div style="font-size:0.74rem; color:#7E8899; letter-spacing:0.06em;">
-                &copy; {{ date('Y') }} Madison Park Hotel &amp; Residences &middot; GuestLink Operations
+                &copy; {{ date('Y') }} Madison Park Hotel &amp; Residences &middot; GuestLink
             </div>
         </div>
     </aside>
@@ -551,7 +541,7 @@
 
             <div class="panel-eyebrow">Staff Portal</div>
             <h2 class="panel-title">Welcome back</h2>
-            <p class="panel-sub">Sign in with your department credentials to access your shift workspace.</p>
+            <p class="panel-sub">Sign in to continue.</p>
 
             @if(session('error'))
             <div class="alert-error">
@@ -599,7 +589,7 @@
                 </div>
 
                 <button type="submit" class="btn-signin" id="submitBtn">
-                    <span>Sign In to Workspace</span>
+                    <span>Sign In</span>
                     <i class="bi bi-arrow-right"></i>
                 </button>
             </form>
