@@ -56,16 +56,16 @@
             z-index: 0;
             opacity: 1;
             background-image:
-                linear-gradient(90deg, rgba(7, 11, 18, 0.56) 0%, rgba(7, 11, 18, 0.28) 52%, rgba(7, 11, 18, 0.86) 85%, #070B12 100%),
-                linear-gradient(180deg, rgba(7, 11, 18, 0.58) 0%, rgba(7, 11, 18, 0.24) 44%, rgba(7, 11, 18, 0.88) 100%),
+                linear-gradient(90deg, rgba(7, 11, 18, 0.72) 0%, rgba(7, 11, 18, 0.42) 52%, rgba(7, 11, 18, 0.88) 86%, #070B12 100%),
+                linear-gradient(180deg, rgba(7, 11, 18, 0.62) 0%, rgba(7, 11, 18, 0.25) 45%, rgba(7, 11, 18, 0.88) 100%),
                 url('{{ asset("images/hotel/madison-entrance-night2-wide.jpg") }}');
         }
         .stage-bg-day {
             z-index: 1;
             opacity: 0;
             background-image:
-                linear-gradient(90deg, rgba(15, 23, 42, 0.36) 0%, rgba(15, 23, 42, 0.12) 44%, rgba(15, 23, 42, 0.0) 72%),
-                linear-gradient(180deg, rgba(255, 255, 255, 0.10) 0%, rgba(255, 255, 255, 0.0) 26%, rgba(15, 23, 42, 0.24) 60%, rgba(15, 23, 42, 0.62) 100%),
+                linear-gradient(90deg, rgba(15, 23, 42, 0.56) 0%, rgba(15, 23, 42, 0.24) 46%, rgba(15, 23, 42, 0.0) 74%),
+                linear-gradient(180deg, rgba(255, 255, 255, 0.12) 0%, rgba(255, 255, 255, 0.0) 24%, rgba(15, 23, 42, 0.30) 60%, rgba(15, 23, 42, 0.72) 100%),
                 url('{{ asset("images/hotel/madison-entrance-daylight-wide.jpg") }}?v={{ @filemtime(public_path("images/hotel/madison-entrance-daylight-wide.jpg")) }}');
             -webkit-mask-image: linear-gradient(90deg, #000 0%, #000 62%, rgba(0, 0, 0, 0.58) 78%, rgba(0, 0, 0, 0.14) 91%, transparent 100%);
             mask-image: linear-gradient(90deg, #000 0%, #000 62%, rgba(0, 0, 0, 0.58) 78%, rgba(0, 0, 0, 0.14) 91%, transparent 100%);
@@ -95,27 +95,25 @@
             padding: 1.5rem 0;
             max-width: 460px;
         }
-        .stage-dept-line {
+        .stage-divider {
+            width: 44px;
+            height: 1px;
+            background: rgba(201, 162, 74, 0.55);
+            margin: 1.25rem 0 1rem;
+        }
+        .stage-depts {
             display: flex;
             flex-wrap: wrap;
             align-items: center;
-            gap: 0.55rem 0.9rem;
-            margin-top: 1.6rem;
-            padding-top: 1.25rem;
-            border-top: 1px solid rgba(246, 241, 231, 0.14);
-            font-size: 0.78rem;
+            gap: 0.45rem 0.75rem;
+            font-size: 0.76rem;
             font-weight: 500;
+            letter-spacing: 0.04em;
             color: #C8C2B5;
-            letter-spacing: 0.02em;
         }
-        .stage-dept-line span {
-            display: inline-flex;
-            align-items: center;
-            gap: 0.4rem;
-        }
-        .stage-dept-line i {
-            color: #D4AF56;
-            font-size: 0.8rem;
+        .stage-depts .dot {
+            color: #C9A24A;
+            opacity: 0.75;
         }
         @media (prefers-reduced-motion: reduce) {
             .stage-bg-day, .stage-bg-night { transition: none !important; }
@@ -444,12 +442,14 @@
             font-weight: 500;
             text-shadow: 0 1px 8px rgba(15, 23, 42, 0.75);
         }
-        html[data-theme="light"] .stage-dept-line {
-            border-top-color: rgba(255, 255, 255, 0.28);
-            color: #F8FAFC;
+        html[data-theme="light"] .stage-divider {
+            background: rgba(247, 223, 148, 0.75);
+        }
+        html[data-theme="light"] .stage-depts {
+            color: #F1F5F9;
             text-shadow: 0 1px 10px rgba(15, 23, 42, 0.82);
         }
-        html[data-theme="light"] .stage-dept-line i {
+        html[data-theme="light"] .stage-depts .dot {
             color: #F7DF94;
         }
         html[data-theme="light"] .auth-panel {
@@ -553,15 +553,16 @@
         </div>
 
         <div class="stage-mid">
-            <div class="stage-eyebrow">GuestLink Staff System</div>
+            <div class="stage-eyebrow">GuestLink Staff Portal</div>
             <h1 class="stage-headline">Hotel Operations &amp; <em>Guest Services</em></h1>
-            <p class="stage-copy">Unified workspace for Front Desk, Dining, Housekeeping, and Engineering.</p>
-
-            <div class="stage-dept-line">
-                <span><i class="bi bi-bell"></i> Front Desk</span>
-                <span><i class="bi bi-cup-hot"></i> Dining</span>
-                <span><i class="bi bi-stars"></i> Housekeeping</span>
-                <span><i class="bi bi-wrench-adjustable"></i> Engineering</span>
+            <p class="stage-copy">Manage guest requests, dining orders, and room maintenance from one workspace.</p>
+            <div class="stage-divider" aria-hidden="true"></div>
+            <div class="stage-depts">
+                <span>Front Desk</span>
+                <span class="dot">&middot;</span>
+                <span>Times Square Dining</span>
+                <span class="dot">&middot;</span>
+                <span>Housekeeping &amp; Engineering</span>
             </div>
         </div>
 
