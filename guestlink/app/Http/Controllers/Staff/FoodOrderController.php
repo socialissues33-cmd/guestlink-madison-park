@@ -166,12 +166,28 @@ class FoodOrderController extends Controller
         return back()->with('success', $msg);
     }
 
+    private function isMenuRestrictedRole(): bool
+    {
+        $user = auth()->user();
+        return $user
+            && $user->roles()->exists()
+            && !$user->hasAnyRole(['admin', 'owner', 'restaurant']);
+    }
+
+    protected function ensureCanManageMenu(): void
+    {
+        if ($this->isMenuRestrictedRole()) {
+            abort(403, 'Times Square Menu pricing and dish availability are restricted to Restaurant and Admin personnel.');
+        }
+    }
+
     // Menu Management
     public function menuIndex()
     {
-        if ($this->isFoodRestrictedRole()) {
-            return redirect()->route('dashboard')
-                ->with('error', 'Times Square Menu management is restricted to Restaurant, Front Desk, and Admin personnel.');
+        if ($this->isMenuRestrictedRole()) {
+            $fallback = $this->isFoodRestrictedRole() ? 'dashboard' : 'food.orders';
+            return redirect()->route($fallback)
+                ->with('error', 'Times Square Menu management is restricted to Restaurant and Admin personnel.');
         }
 
         $categories = FoodCategory::with('foodItems')->get();
@@ -189,7 +205,7 @@ class FoodOrderController extends Controller
 
     public function menuStore(Request $request)
     {
-        $this->ensureCanManageFood();
+        $this->ensureCanManageMenu();
 
         $validated = $request->validate([
             'food_category_id' => 'required|exists:food_categories,id',
@@ -219,7 +235,7 @@ class FoodOrderController extends Controller
 
     public function menuUpdate(Request $request, FoodItem $foodItem)
     {
-        $this->ensureCanManageFood();
+        $this->ensureCanManageMenu();
 
         $validated = $request->validate([
             'name'         => 'required|string|max:100',
@@ -257,7 +273,7 @@ class FoodOrderController extends Controller
 
     public function menuToggle(FoodItem $foodItem)
     {
-        $this->ensureCanManageFood();
+        $this->ensureCanManageMenu();
 
         $foodItem->update(['is_available' => !$foodItem->is_available]);
         return back()->with('success', 'Food item availability updated.');
@@ -265,7 +281,7 @@ class FoodOrderController extends Controller
 
     public function menuDestroy(FoodItem $foodItem)
     {
-        $this->ensureCanManageFood();
+        $this->ensureCanManageMenu();
 
         if ($foodItem->orderItems()->exists()) {
             return back()->with('error', "Cannot delete '{$foodItem->name}' because it is referenced by existing dining orders/folios. Toggle its availability off instead.");

@@ -42,11 +42,6 @@
             </button>
         </form>
 
-        {{-- 1-Click Printable 3-Room Defense Sheet (Option A: Rooms 201, 202, 203 + Free Wi-Fi QR) --}}
-        <a href="{{ route('admin.rooms.qr.sheet') }}" class="btn-gold px-3 py-2 text-decoration-none" style="border-radius:10px; font-size:0.82rem;" title="Print 3 Room QR Cards (201, 202, 203) + Free Wi-Fi QR for Capstone Defense">
-            <i class="bi bi-printer-fill me-1"></i> Print 3 Defense QRs
-        </a>
-
         <button type="button" class="btn-ghost px-3 py-2" data-bs-toggle="modal" data-bs-target="#wifiQrResetModal" style="border-radius:10px; color:#E8D08D; border-color:rgba(201,168,76,0.35);">
             <i class="bi bi-router me-1"></i> Wi-Fi &amp; Hotspot IP
         </button>

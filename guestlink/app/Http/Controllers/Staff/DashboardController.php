@@ -47,28 +47,32 @@ class DashboardController extends Controller
         };
 
         $stats = [
-            'pending_requests'     => ServiceRequest::where('created_at', '>=', $since24h)->tap($maintScope)->where('status', 'pending')->count(),
-            'in_progress_requests' => ServiceRequest::where('created_at', '>=', $since24h)->tap($maintScope)->whereIn('status', ['assigned', 'in_progress'])->count(),
+            'pending_requests'     => ServiceRequest::tap($maintScope)->where('status', 'pending')->count(),
+            'in_progress_requests' => ServiceRequest::tap($maintScope)->whereIn('status', ['assigned', 'in_progress'])->count(),
             'resolved_today'       => ServiceRequest::where('updated_at', '>=', $since24h)->tap($maintScope)->where('status', 'resolved')->count(),
-            'pending_orders'       => FoodOrder::where('created_at', '>=', $since24h)->whereIn('status', ['pending', 'confirmed', 'preparing'])->count(),
-            'urgent_requests'      => ServiceRequest::where('created_at', '>=', $since24h)->tap($maintScope)->whereRaw('LOWER(priority) = ?', ['urgent'])->whereNotIn('status', ['resolved', 'closed'])->count(),
+            'pending_orders'       => FoodOrder::whereIn('status', ['pending', 'confirmed', 'preparing'])->count(),
+            'urgent_requests'      => ServiceRequest::tap($maintScope)->whereRaw('LOWER(priority) = ?', ['urgent'])->whereNotIn('status', ['resolved', 'closed'])->count(),
             'ai_triaged'           => \App\Models\AiTriageResult::where('created_at', '>=', $since24h)->count(),
-            'total_requests_24h'   => ServiceRequest::where('created_at', '>=', $since24h)->tap($maintScope)->count(),
+            'total_requests_24h'   => ServiceRequest::tap($maintScope)->where(function ($q) use ($since24h) {
+                $q->whereNotIn('status', ['resolved', 'closed'])->orWhere('created_at', '>=', $since24h);
+            })->count(),
         ];
 
-        // Active urgent requests queue (last 24 hours)
+        // Active urgent requests queue (all unresolved urgent tickets)
         $urgentRequests = ServiceRequest::with(['room', 'category', 'assignedTo', 'aiTriage'])
-            ->where('created_at', '>=', $since24h)
             ->tap($maintScope)
             ->whereRaw('LOWER(priority) = ?', ['urgent'])
             ->whereNotIn('status', ['resolved', 'closed'])
             ->latest()
             ->get();
 
-        // 24-Hour Live Service & Maintenance Stream with Filter Support
+        // Active & Recent Service / Maintenance Stream (all open tickets + last 24h resolved so Sidebar badge always matches!)
         $query = ServiceRequest::with(['room', 'category', 'assignedTo', 'aiTriage'])
-            ->where('created_at', '>=', $since24h)
-            ->tap($maintScope);
+            ->tap($maintScope)
+            ->where(function ($q) use ($since24h) {
+                $q->whereNotIn('status', ['resolved', 'closed'])
+                  ->orWhere('created_at', '>=', $since24h);
+            });
 
         // 1. KPI Filter tab
         switch ($filter) {
@@ -339,10 +343,11 @@ class DashboardController extends Controller
                 });
         }
 
-        // Current real-time system counts & 24h rolling stats — ONE role-scoped aggregated query (SUM(CASE WHEN ...) per table).
+        // Current real-time system counts — ONE role-scoped aggregated query (SUM(CASE WHEN ...) per table).
+        // Open counts match the sidebar badge 1:1 (no 24h cutoff on still-open tickets).
         $since = now()->subHours(24)->toDateTimeString();
         $srWhere = '1=1';
-        $srBindings = [$since, $since, $since, $since, $since];
+        $srBindings = [$since, $since];
         if ($isMaintOnly && $user) {
             $srWhere = "(type = 'maintenance' OR LOWER(COALESCE(department, '')) IN ('maintenance', 'engineering') OR assigned_to = ?)";
             $srBindings[] = $user->id;
@@ -365,11 +370,11 @@ class DashboardController extends Controller
                     COALESCE(SUM(CASE WHEN status = 'pending' THEN 1 ELSE 0 END), 0) AS pending_requests,
                     COALESCE(SUM(CASE WHEN LOWER(priority) = 'urgent' AND status NOT IN ('resolved','closed') THEN 1 ELSE 0 END), 0) AS urgent_requests,
                     COALESCE(SUM(CASE WHEN type = 'maintenance' AND status NOT IN ('resolved','closed') THEN 1 ELSE 0 END), 0) AS maint_active,
-                    COALESCE(SUM(CASE WHEN created_at >= ? AND status = 'pending' THEN 1 ELSE 0 END), 0) AS pending_requests_24h,
-                    COALESCE(SUM(CASE WHEN created_at >= ? AND status IN ('assigned','in_progress') THEN 1 ELSE 0 END), 0) AS in_progress_requests_24h,
+                    COALESCE(SUM(CASE WHEN status = 'pending' THEN 1 ELSE 0 END), 0) AS pending_requests_24h,
+                    COALESCE(SUM(CASE WHEN status IN ('assigned','in_progress') THEN 1 ELSE 0 END), 0) AS in_progress_requests_24h,
                     COALESCE(SUM(CASE WHEN updated_at >= ? AND status = 'resolved' THEN 1 ELSE 0 END), 0) AS resolved_today_24h,
-                    COALESCE(SUM(CASE WHEN created_at >= ? AND LOWER(priority) = 'urgent' AND status NOT IN ('resolved','closed') THEN 1 ELSE 0 END), 0) AS urgent_requests_24h,
-                    COALESCE(SUM(CASE WHEN created_at >= ? THEN 1 ELSE 0 END), 0) AS total_requests_24h
+                    COALESCE(SUM(CASE WHEN LOWER(priority) = 'urgent' AND status NOT IN ('resolved','closed') THEN 1 ELSE 0 END), 0) AS urgent_requests_24h,
+                    COALESCE(SUM(CASE WHEN status NOT IN ('resolved','closed') OR created_at >= ? THEN 1 ELSE 0 END), 0) AS total_requests_24h
                  FROM service_requests WHERE {$srWhere}) sr,
                 (SELECT COALESCE(SUM(CASE WHEN status IN ('pending','confirmed','preparing') THEN 1 ELSE 0 END), 0) AS pending_orders
                  FROM food_orders) fo,

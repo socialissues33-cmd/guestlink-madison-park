@@ -1013,10 +1013,12 @@
                 <span>Room Food Orders</span>
                 <span id="sidebarOrdersBadge" class="nav-badge badge-amber {{ $pendingOrders > 0 ? '' : 'd-none' }}">{{ $pendingOrders }}</span>
             </a>
+            @if($isAdmin || $isOwner || $isRestaurant)
             <a href="{{ route('food.menu') }}" class="nav-item {{ request()->routeIs('food.menu*') ? 'active' : '' }}">
                 <i class="bi bi-journal-bookmark"></i>
                 <span>Times Square Menu</span>
             </a>
+            @endif
             @if(!$isAdmin)
             <a href="{{ route('admin.rooms') }}" class="nav-item {{ request()->routeIs('admin.rooms*') ? 'active' : '' }}">
                 <i class="bi bi-qr-code-scan"></i>
