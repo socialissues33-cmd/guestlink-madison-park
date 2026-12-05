@@ -275,14 +275,6 @@
             </form>
         </div>
 
-        {{-- Restrained Emergency Notice --}}
-        <div class="mp-note is-danger">
-            <i class="bi bi-exclamation-triangle text-rose-400 text-sm mt-0.5 shrink-0"></i>
-            <p class="text-xs text-[#B9B3A3] leading-relaxed">
-                <strong class="text-rose-300 font-semibold">Urgent hazard?</strong> For flooding, gas odor, or electrical sparks, dial Front Desk at <a href="tel:0" class="text-[color:var(--mp-gold-bright)] font-semibold underline">Ext. 0</a> immediately.
-            </p>
-        </div>
-
     </div>
 
     {{-- 2. Fixed Bottom Navigation Bar --}}
