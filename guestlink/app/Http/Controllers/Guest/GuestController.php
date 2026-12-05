@@ -968,14 +968,14 @@ class GuestController extends Controller
                     ->where('room_id', $room->id)
                     ->when($stayStart, fn($q) => $q->where('created_at', '>=', $stayStart))
                     ->latest()
-                    ->take(5)
+                    ->take(15)
                     ->get();
 
                 $recentOrders = FoodOrder::with('orderItems.foodItem')
                     ->where('room_id', $room->id)
                     ->when($stayStart, fn($q) => $q->where('created_at', '>=', $stayStart))
                     ->latest()
-                    ->take(5)
+                    ->take(15)
                     ->get();
 
                 if (!$refNumber) {

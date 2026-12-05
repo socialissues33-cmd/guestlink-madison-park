@@ -4358,3 +4358,14 @@ html[data-theme="light"] body .mp-svc-mode-card.is-active .mp-svc-mode-title {
 html[data-theme="light"] body .mp-svc-mode-sub {
     color: #64748B !important;
 }
+html[data-theme="light"] body .track-mini-bar {
+    background: #E2E8F0 !important;
+}
+html[data-theme="light"] body .track-mini-bar > span {
+    background: #C49B3E !important;
+}
+html[data-theme="light"] body #btnToggleRefLookup {
+    background: #FFFFFF !important;
+    border-color: #CBD5E1 !important;
+    color: #475569 !important;
+}
