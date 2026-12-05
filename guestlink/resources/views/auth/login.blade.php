@@ -585,14 +585,7 @@
                     </div>
                 </div>
 
-                <div class="auth-row">
-                    <label class="remember-label">
-                        <input type="checkbox" name="remember" checked>
-                        <span>Keep me signed in</span>
-                    </label>
-                </div>
-
-                <button type="submit" class="btn-signin" id="submitBtn">
+                <button type="submit" class="btn-signin" id="submitBtn" style="margin-top:0.35rem;">
                     <span>Sign In</span>
                     <i class="bi bi-arrow-right"></i>
                 </button>
