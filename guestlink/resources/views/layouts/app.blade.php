@@ -46,7 +46,7 @@
             position: fixed; top: 0; left: 0; bottom: 0;
             height: 100vh;
             height: 100dvh;
-            z-index: 1060;
+            z-index: 1040;
             transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1);
             box-shadow: 4px 0 24px rgba(0, 0, 0, 0.4);
             overflow: hidden;
@@ -707,9 +707,16 @@
             background: rgba(4, 8, 15, 0.78);
             backdrop-filter: blur(5px);
             -webkit-backdrop-filter: blur(5px);
-            z-index: 1040;
+            z-index: 1035;
             opacity: 0;
             transition: opacity 0.28s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+        /* Ensure Bootstrap modals & backdrops always cover the sidebar and topbar cleanly */
+        .modal-backdrop {
+            z-index: 1050 !important;
+        }
+        .modal {
+            z-index: 1055 !important;
         }
         .sidebar-backdrop.show {
             display: block;
@@ -788,7 +795,7 @@
         @media (max-width: 991.98px) {
             .sidebar {
                 transform: translateX(-100%);
-                z-index: 1060;
+                z-index: 1040;
                 width: min(300px, 86vw);
                 box-shadow: 10px 0 40px rgba(0, 0, 0, 0.9);
             }
