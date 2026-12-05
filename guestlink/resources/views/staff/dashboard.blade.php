@@ -98,24 +98,6 @@
 @endpush
 
 @section('content')
-{{-- Clean Top Filter Bar --}}
-<div class="d-flex align-items-center justify-content-between mb-3 flex-wrap gap-2">
-    <span style="font-size:0.82rem; color:var(--muted); font-weight:500;">
-        Live 24-hour queue &middot; <a href="{{ route('requests.index') }}" class="text-decoration-none" style="color:var(--gold);">View all requests &rarr;</a>
-    </span>
-    <div class="filter-segmented d-inline-flex p-1 flex-wrap">
-        <a href="{{ route('dashboard', ['filter' => 'all']) }}" class="filter-segment-btn {{ $filter === 'all' && !request('search') && !request('type') && !request('status') && !request('priority') ? 'active' : '' }}">
-            All (<span id="btnTotal24hCount">{{ $stats['total_requests_24h'] }}</span>)
-        </a>
-        <a href="{{ route('dashboard', ['filter' => 'urgent']) }}" class="filter-segment-btn {{ $filter === 'urgent' ? 'active' : '' }}">
-            Urgent (<span id="btnUrgentCount">{{ $stats['urgent_requests'] }}</span>)
-        </a>
-        <a href="{{ route('food.orders', ['status' => 'pending']) }}" class="filter-segment-btn">
-            Kitchen (<span id="btnKitchenQueueCount">{{ $stats['pending_orders'] }}</span>)
-        </a>
-    </div>
-</div>
-
 {{-- Clean 4-Card Operational KPI Row --}}
 <div class="row g-3 mb-4">
     {{-- Card 1: Pending --}}
