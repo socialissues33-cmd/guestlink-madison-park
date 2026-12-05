@@ -327,7 +327,7 @@
                 padding: 1.1rem 1.1rem 2rem;
                 justify-content: center;
                 background:
-                    linear-gradient(180deg, rgba(7, 11, 18, 0.88) 0%, rgba(7, 11, 18, 0.96) 100%),
+                    linear-gradient(180deg, rgba(7, 11, 18, 0.56) 0%, rgba(7, 11, 18, 0.88) 100%),
                     url('{{ asset("images/hotel/madison-entrance-night2-wide.jpg") }}') center top/cover no-repeat;
             }
             .auth-form-wrap {
@@ -480,7 +480,9 @@
                 gap: 0;
             }
             html[data-theme="light"] .auth-panel {
-                background: #F4F5F7;
+                background:
+                    linear-gradient(180deg, rgba(244, 245, 247, 0.32) 0%, rgba(244, 245, 247, 0.62) 52%, rgba(244, 245, 247, 0.88) 100%),
+                    url('{{ asset("images/hotel/madison-entrance-daylight-wide.jpg") }}?v={{ @filemtime(public_path("images/hotel/madison-entrance-daylight-wide.jpg")) }}') center top/cover no-repeat;
                 padding: 1.1rem 1.1rem 2rem;
             }
             html[data-theme="light"] .login-theme-bar {
@@ -489,9 +491,11 @@
                 right: auto;
             }
             html[data-theme="light"] .auth-form-wrap {
-                background: rgba(255, 255, 255, 0.97);
-                border-color: #D8D1C2;
-                box-shadow: 0 20px 48px rgba(15, 23, 42, 0.12);
+                background: rgba(255, 255, 255, 0.92);
+                backdrop-filter: blur(18px);
+                -webkit-backdrop-filter: blur(18px);
+                border-color: rgba(216, 209, 194, 0.95);
+                box-shadow: 0 20px 48px rgba(15, 23, 42, 0.16);
             }
         }
     </style>
