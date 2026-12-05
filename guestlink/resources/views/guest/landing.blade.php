@@ -162,6 +162,21 @@
                 </a>
                 @endforeach
             </div>
+
+            {{-- Clean Compact Room Repairs Shortcut --}}
+            <a href="{{ route('guest.maintenance', $token) }}" id="svc-guest.maintenance"
+               class="mp-card mt-2.5 px-3.5 py-3 flex items-center justify-between gap-3 group">
+                <div class="flex items-center gap-3 min-w-0">
+                    <span class="mp-icon !w-9 !h-9 !text-sm shrink-0">
+                        <i class="bi bi-wrench-adjustable" aria-hidden="true"></i>
+                    </span>
+                    <div class="min-w-0">
+                        <span class="block text-[13px] font-semibold text-[#F6F1E7] leading-snug">Room Repairs</span>
+                        <span class="block text-[11px] text-[#98A0AE] truncate">Report AC, plumbing, or light issues with a photo</span>
+                    </div>
+                </div>
+                <i class="bi bi-chevron-right text-xs text-[#6E7788] group-hover:text-[color:var(--mp-gold-bright)] shrink-0 transition-colors" aria-hidden="true"></i>
+            </a>
         </section>
 
         {{-- Room Amenities: Compact Free Wi-Fi & Event Halls --}}

@@ -10,17 +10,23 @@
 
     <div class="px-4 pt-4 space-y-4">
 
-        {{-- Standard 2-Tab Switcher: Guest Services vs Room Repairs --}}
-        <div class="grid grid-cols-2 gap-1.5 p-1 rounded-2xl bg-[#0C1220] border border-[color:var(--mp-hairline-md)]">
+        {{-- Prominent 2-Option Mode Switcher: Guest Services vs Room Repairs --}}
+        <div class="grid grid-cols-2 gap-2.5" role="tablist" aria-label="Request type">
             <a href="{{ route('guest.service', $token) }}" aria-current="page"
-               class="py-2 px-3 rounded-xl text-xs font-semibold inline-flex items-center justify-center gap-1.5 bg-[rgba(201,162,74,0.16)] border border-[rgba(201,162,74,0.45)] text-[color:var(--mp-gold-bright)]">
-                <i class="bi bi-bell-fill"></i>
-                <span>Guest Services</span>
+               class="mp-svc-mode-card is-active">
+                <span class="mp-svc-mode-ico"><i class="bi bi-bell-fill"></i></span>
+                <div class="min-w-0">
+                    <span class="mp-svc-mode-title">Guest Services</span>
+                    <span class="mp-svc-mode-sub">Towels &amp; housekeeping</span>
+                </div>
             </a>
             <a href="{{ route('guest.maintenance', $token) }}"
-               class="py-2 px-3 rounded-xl text-xs font-semibold inline-flex items-center justify-center gap-1.5 text-[#8C94A4] hover:text-[#F6F1E7] border border-transparent transition-colors">
-                <i class="bi bi-wrench-adjustable"></i>
-                <span>Room Repairs</span>
+               class="mp-svc-mode-card">
+                <span class="mp-svc-mode-ico"><i class="bi bi-wrench-adjustable"></i></span>
+                <div class="min-w-0">
+                    <span class="mp-svc-mode-title">Room Repairs</span>
+                    <span class="mp-svc-mode-sub">AC, leaks &amp; photo fix</span>
+                </div>
             </a>
         </div>
 
