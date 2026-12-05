@@ -24,15 +24,15 @@
             </a>
         </div>
 
-        {{-- Editorial Page Hero --}}
-        <section class="mp-page-hero p-5 min-h-[126px] flex flex-col justify-end"
+        {{-- Compact Editorial Page Hero --}}
+        <section class="mp-page-hero p-4 min-h-[104px] flex flex-col justify-end"
                  style="background-image: linear-gradient(135deg, rgba(8,12,20,.92) 0%, rgba(8,12,20,.72) 100%), url('{{ asset('images/hotel/madison-facade-porte-cochere.jpg') }}'); background-position: center; background-size: cover;">
             <p class="mp-eyebrow">Room {{ $room->room_number }} &middot; Housekeeping &amp; Concierge</p>
-            <h1 class="font-serif text-[1.35rem] font-semibold text-[#F6F1E7] leading-tight mt-1">
+            <h1 class="font-serif text-[1.25rem] font-semibold text-[#F6F1E7] leading-tight mt-0.5">
                 Guest Service Request
             </h1>
-            <p class="text-xs text-[#C8C2B5] mt-1">
-                Automatically routed to Front Desk or Housekeeping with live tracking.
+            <p class="text-[11.5px] text-[#C8C2B5] mt-0.5">
+                Tap a common request below or write what you need.
             </p>
         </section>
 
@@ -53,23 +53,56 @@
         </div>
         @endif
 
-        {{-- Unified Hand-Crafted Form Card --}}
-        <div class="mp-surface p-5">
-            <form method="POST" action="{{ route('guest.service.store', $token) }}" id="serviceForm" class="space-y-5">
+        {{-- Clean Standard Service Request Form --}}
+        <div class="mp-surface p-4">
+            <form method="POST" action="{{ route('guest.service.store', $token) }}" id="serviceForm" class="space-y-4">
                 @csrf
 
-                {{-- Guest Name --}}
+                {{-- 1. Quick Select (6 Most Common Requests in Clean 2-Column Grid) --}}
                 <div>
-                    <label for="guestNameInput" class="mp-label">Your Name (Optional)</label>
-                    <input type="text" id="guestNameInput" name="guest_name" value="{{ old('guest_name') }}"
-                           placeholder="e.g. Juan dela Cruz" class="mp-input">
+                    <div class="flex items-center justify-between mb-2">
+                        <label class="mp-label !mb-0">Quick Select</label>
+                        <span class="text-[11px] text-[#7D8696]">Optional · 1 tap</span>
+                    </div>
+                    <div class="grid grid-cols-2 gap-2">
+                        <button type="button" class="quick-chip mp-quick-tile"
+                                data-category="towel" data-text="Please send 2 extra clean bath towels to the room.">
+                            <i class="bi bi-layers"></i>
+                            <span>Extra Towels</span>
+                        </button>
+                        <button type="button" class="quick-chip mp-quick-tile"
+                                data-category="clean" data-text="Room makeup requested. Please clean the room and change bedsheets.">
+                            <i class="bi bi-brush"></i>
+                            <span>Room Makeup</span>
+                        </button>
+                        <button type="button" class="quick-chip mp-quick-tile"
+                                data-category="amenities" data-text="Please provide 2 additional complimentary bottles of drinking water.">
+                            <i class="bi bi-droplet"></i>
+                            <span>Bottled Water</span>
+                        </button>
+                        <button type="button" class="quick-chip mp-quick-tile"
+                                data-category="amenities" data-text="Please provide extra toiletries set (shampoo, conditioner, soap, and dental kit).">
+                            <i class="bi bi-droplet-half"></i>
+                            <span>Toiletries Kit</span>
+                        </button>
+                        <button type="button" class="quick-chip mp-quick-tile"
+                                data-category="pillow" data-text="Please send 2 extra pillows and a warm blanket.">
+                            <i class="bi bi-moon-stars"></i>
+                            <span>Pillows &amp; Blanket</span>
+                        </button>
+                        <button type="button" class="quick-chip mp-quick-tile"
+                                data-category="clean" data-text="Trash bin in room is full. Kindly send staff for trash collection.">
+                            <i class="bi bi-trash"></i>
+                            <span>Trash Pickup</span>
+                        </button>
+                    </div>
                 </div>
 
-                {{-- Category Select --}}
+                {{-- 2. Request Category (Auto-synced with Quick Select or pick manually) --}}
                 <div>
-                    <label for="categorySelect" class="mp-label">Request Category</label>
+                    <label for="categorySelect" class="mp-label">Category</label>
                     <select name="category_id" id="categorySelect" class="mp-input appearance-none">
-                        <option value="">— Select Category —</option>
+                        <option value="">— Select Category (Optional) —</option>
                         @foreach($categories as $cat)
                         <option value="{{ $cat->id }}" data-name="{{ strtolower($cat->name) }}" {{ old('category_id') == $cat->id ? 'selected' : '' }}>
                             {{ $cat->name }}
@@ -78,57 +111,7 @@
                     </select>
                 </div>
 
-                {{-- Quick Tap Suggestions --}}
-                <div>
-                    <div class="flex items-center justify-between mb-2">
-                        <label class="mp-label !mb-0">Quick Requests</label>
-                        <span class="text-[11px] text-[#7D8696]">Tap to prefill</span>
-                    </div>
-                    <div class="flex flex-wrap gap-1.5">
-                        <button type="button" class="quick-chip mp-chip is-gold"
-                                data-category="event" data-text="Does the hotel have a function hall? Is there an available function hall and how can we reserve it?">
-                            <i class="bi bi-bank"></i> Function Hall
-                        </button>
-                        <button type="button" class="quick-chip mp-chip is-gold"
-                                data-category="dining" data-text="How much is the price of food and what food is available? What are your chef recommendations for our group?">
-                            <i class="bi bi-cup-hot"></i> Dining Inquiry
-                        </button>
-                        <button type="button" class="quick-chip mp-chip is-gold"
-                                data-category="event" data-text="I would like to reserve the Main Function Hall (FH-01) with banquet catering package. Please contact us for schedule booking.">
-                            <i class="bi bi-calendar3"></i> Reserve Hall
-                        </button>
-                        <button type="button" class="quick-chip mp-chip"
-                                data-category="towel" data-text="Please send 2 extra clean bath towels to the room.">
-                            <i class="bi bi-layers"></i> 2 Extra Towels
-                        </button>
-                        <button type="button" class="quick-chip mp-chip"
-                                data-category="clean" data-text="Room makeup requested. Please clean the room and change bedsheets.">
-                            <i class="bi bi-brush"></i> Room Makeup
-                        </button>
-                        <button type="button" class="quick-chip mp-chip"
-                                data-category="amenities" data-text="Please provide 2 additional complimentary bottles of drinking water.">
-                            <i class="bi bi-droplet"></i> Bottled Water
-                        </button>
-                        <button type="button" class="quick-chip mp-chip"
-                                data-category="amenities" data-text="Please provide extra toiletries set (shampoo, conditioner, soap, and dental kit).">
-                            <i class="bi bi-droplet-half"></i> Toiletries Kit
-                        </button>
-                        <button type="button" class="quick-chip mp-chip"
-                                data-category="pillow" data-text="Please send 2 extra pillows and a warm blanket.">
-                            <i class="bi bi-moon-stars"></i> Pillows &amp; Blanket
-                        </button>
-                        <button type="button" class="quick-chip mp-chip"
-                                data-category="clean" data-text="Trash bin in room is full. Kindly send staff for trash collection.">
-                            <i class="bi bi-trash"></i> Trash Collection
-                        </button>
-                        <button type="button" class="quick-chip mp-chip"
-                                data-category="amenities" data-text="Please refill complimentary coffee pods, tea bags, creamer, and sugar.">
-                            <i class="bi bi-cup"></i> Coffee &amp; Tea
-                        </button>
-                    </div>
-                </div>
-
-                {{-- Description Textarea --}}
+                {{-- 3. Request Details --}}
                 <div>
                     <div class="flex items-center justify-between mb-1.5">
                         <label for="descTextarea" class="mp-label !mb-0">
@@ -136,7 +119,7 @@
                         </label>
                         <span id="charCounter" class="text-[11px] text-[#7D8696] mp-num">0 / 1000</span>
                     </div>
-                    <textarea name="description" id="descTextarea" rows="4" required minlength="10" maxlength="1000"
+                    <textarea name="description" id="descTextarea" rows="3" required minlength="10" maxlength="1000"
                               placeholder="Tell us how we can make your stay more comfortable..."
                               class="mp-input resize-none">{{ old('description', request('desc')) }}</textarea>
                     @error('description')
@@ -144,31 +127,19 @@
                     @enderror
                 </div>
 
-                {{-- Action Buttons --}}
-                <div class="grid grid-cols-3 gap-2.5 pt-1">
-                    <a href="{{ route('guest.landing', $token) }}" class="mp-btn-ghost col-span-1">
-                        <i class="bi bi-arrow-left"></i> Back
-                    </a>
-                    <button type="submit" id="submitBtn" class="mp-btn col-span-2">
-                        <i class="bi bi-send"></i>
-                        <span>Submit Request</span>
-                    </button>
+                {{-- 4. Optional Guest Name --}}
+                <div>
+                    <label for="guestNameInput" class="mp-label">Your Name <span class="normal-case font-normal text-[#7D8696]">(Optional)</span></label>
+                    <input type="text" id="guestNameInput" name="guest_name" value="{{ old('guest_name') }}"
+                           placeholder="e.g. Juan dela Cruz" class="mp-input !py-2.5">
                 </div>
-            </form>
-        </div>
 
-        {{-- Subtle Inline AI Concierge Note --}}
-        <div class="mp-note items-center justify-between">
-            <div class="flex items-start gap-2.5 min-w-0">
-                <i class="bi bi-stars text-[color:var(--mp-gold)] text-sm mt-0.5 shrink-0"></i>
-                <p class="text-xs text-[#98A0AE] leading-relaxed">
-                    Just need a quick answer? Ask <strong class="text-[#F6F1E7]">Madi AI</strong> for instant hotel info.
-                </p>
-            </div>
-            <button type="button" onclick="openAiConciergeDrawer()"
-                    class="mp-chip is-gold shrink-0 !text-[11px]">
-                Ask Madi
-            </button>
+                {{-- Primary Submit CTA --}}
+                <button type="submit" id="submitBtn" class="mp-btn w-full">
+                    <i class="bi bi-send"></i>
+                    <span>Submit Request</span>
+                </button>
+            </form>
         </div>
 
     </div>
@@ -199,12 +170,19 @@ document.querySelectorAll('.quick-chip').forEach(chip => {
     chip.addEventListener('click', function() {
         const text = this.getAttribute('data-text');
         const catKey = this.getAttribute('data-category');
+        const wasActive = this.classList.contains('is-active');
 
-        if (!textarea.value.trim() || textarea.value.length < 5) {
-            textarea.value = text;
-        } else if (!textarea.value.includes(text)) {
-            textarea.value = textarea.value.trim() + ' ' + text;
+        document.querySelectorAll('.quick-chip').forEach(c => c.classList.remove('is-active'));
+
+        if (wasActive && textarea.value.trim() === text) {
+            textarea.value = '';
+            if (catSelect) catSelect.selectedIndex = 0;
+            updateCount();
+            return;
         }
+
+        this.classList.add('is-active');
+        textarea.value = text;
 
         if (catSelect && catKey) {
             for (let i = 0; i < catSelect.options.length; i++) {
@@ -215,9 +193,6 @@ document.querySelectorAll('.quick-chip').forEach(chip => {
                 }
             }
         }
-
-        this.classList.add('is-active');
-        setTimeout(() => this.classList.remove('is-active'), 450);
 
         updateCount();
         textarea.focus();

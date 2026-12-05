@@ -4175,3 +4175,59 @@ html[data-theme="light"] body .cart-drawer-stepper button:first-child {
     background: #FFFFFF !important;
     color: #334155 !important;
 }
+
+/* Uniform 2-Column Quick Select Tiles (Guest Services & Room Repairs) */
+.mp-quick-tile {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    width: 100%;
+    padding: 0.62rem 0.78rem;
+    border-radius: 12px;
+    border: 1px solid rgba(255, 255, 255, 0.09);
+    background: rgba(255, 255, 255, 0.03);
+    color: #E7E2D7;
+    font-size: 0.76rem;
+    font-weight: 500;
+    text-align: left;
+    cursor: pointer;
+    transition: border-color 0.16s ease, background-color 0.16s ease, color 0.16s ease;
+}
+.mp-quick-tile i {
+    color: var(--mp-gold-bright);
+    font-size: 0.85rem;
+    flex-shrink: 0;
+}
+.mp-quick-tile span {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.mp-quick-tile:hover {
+    border-color: rgba(201, 162, 74, 0.45);
+    background: rgba(201, 162, 74, 0.07);
+}
+.mp-quick-tile.is-active {
+    border-color: var(--mp-gold);
+    background: rgba(201, 162, 74, 0.16);
+    color: #F6F1E7;
+    font-weight: 600;
+}
+html[data-theme="light"] body .mp-quick-tile {
+    background: #F8FAFC !important;
+    border-color: #DCE2EC !important;
+    color: #1E293B !important;
+}
+html[data-theme="light"] body .mp-quick-tile i {
+    color: #A67B1E !important;
+}
+html[data-theme="light"] body .mp-quick-tile:hover {
+    background: #FEFBF2 !important;
+    border-color: #C49B3E !important;
+}
+html[data-theme="light"] body .mp-quick-tile.is-active {
+    background: #FDF7E7 !important;
+    border-color: #C49B3E !important;
+    color: #5E4005 !important;
+    font-weight: 600 !important;
+}

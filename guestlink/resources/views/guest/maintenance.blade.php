@@ -55,15 +55,15 @@
             </a>
         </div>
 
-        {{-- Editorial Hero Banner --}}
-        <section class="mp-page-hero p-5 min-h-[126px] flex flex-col justify-end"
+        {{-- Compact Editorial Hero Banner --}}
+        <section class="mp-page-hero p-4 min-h-[104px] flex flex-col justify-end"
                  style="background-image: linear-gradient(135deg, rgba(8,12,20,.92) 0%, rgba(8,12,20,.72) 100%), url('{{ asset('images/hotel/madison-facade-driveway.jpg') }}'); background-position: center; background-size: cover;">
             <p class="mp-eyebrow">Room {{ $room->room_number }} &middot; Engineering &amp; HVAC</p>
-            <h1 class="font-serif text-[1.35rem] font-semibold text-[#F6F1E7] leading-tight mt-1">
+            <h1 class="font-serif text-[1.25rem] font-semibold text-[#F6F1E7] leading-tight mt-0.5">
                 Maintenance Request
             </h1>
-            <p class="text-xs text-[#C8C2B5] mt-1">
-                Snap a photo &mdash; Gemini AI inspects the issue and dispatches the right technician.
+            <p class="text-[11.5px] text-[#C8C2B5] mt-0.5">
+                Snap a photo or select a common issue below.
             </p>
         </section>
 
@@ -85,8 +85,8 @@
         @endif
 
         {{-- Main Maintenance Form Card --}}
-        <div class="mp-surface p-5">
-            <form method="POST" action="{{ route('guest.maintenance.store', $token) }}" enctype="multipart/form-data" id="maintenanceForm" class="space-y-5">
+        <div class="mp-surface p-4">
+            <form method="POST" action="{{ route('guest.maintenance.store', $token) }}" enctype="multipart/form-data" id="maintenanceForm" class="space-y-4">
                 @csrf
 
                 {{-- Photo Evidence First (Visual-First UX) --}}
@@ -185,40 +185,42 @@
                     </div>
                 </div>
 
-                {{-- Common Maintenance Quick Chips --}}
+                {{-- Common Maintenance Quick Select (Uniform 2-Column Grid) --}}
                 <div>
                     <div class="flex items-center justify-between mb-2">
                         <label class="mp-label !mb-0">Common Issues</label>
-                        <span class="text-[11px] text-[#7D8696]">Tap to prefill</span>
+                        <span class="text-[11px] text-[#7D8696]">Optional · 1 tap</span>
                     </div>
-                    <div class="flex flex-wrap gap-1.5">
-                        <button type="button" class="quick-chip mp-chip"
+                    <div class="grid grid-cols-2 gap-2">
+                        <button type="button" class="quick-chip mp-quick-tile"
                                 data-category="air" data-text="Air conditioning is blowing warm air and not cooling properly despite thermostat set to low.">
-                            <i class="bi bi-snow"></i> AC Not Cooling
+                            <i class="bi bi-snow"></i>
+                            <span>AC Not Cooling</span>
                         </button>
-                        <button type="button" class="quick-chip mp-chip"
+                        <button type="button" class="quick-chip mp-quick-tile"
                                 data-category="plumb" data-text="Shower heater has no hot water. Water remains cold after running for minutes.">
-                            <i class="bi bi-thermometer-low"></i> No Hot Water
+                            <i class="bi bi-thermometer-low"></i>
+                            <span>No Hot Water</span>
                         </button>
-                        <button type="button" class="quick-chip mp-chip"
+                        <button type="button" class="quick-chip mp-quick-tile"
                                 data-category="plumb" data-text="Active water leak under bathroom sink/faucet causing water pooling on floor.">
-                            <i class="bi bi-droplet"></i> Water Leak
+                            <i class="bi bi-droplet"></i>
+                            <span>Water Leak</span>
                         </button>
-                        <button type="button" class="quick-chip mp-chip"
+                        <button type="button" class="quick-chip mp-quick-tile"
                                 data-category="electr" data-text="Main bathroom light fixture is flickering and making buzzing sound.">
-                            <i class="bi bi-lightbulb"></i> Flickering Light
+                            <i class="bi bi-lightbulb"></i>
+                            <span>Flickering Light</span>
                         </button>
-                        <button type="button" class="quick-chip mp-chip"
+                        <button type="button" class="quick-chip mp-quick-tile"
                                 data-category="internet" data-text="Television cannot turn on or remote control is unresponsive.">
-                            <i class="bi bi-tv"></i> TV / Remote
+                            <i class="bi bi-tv"></i>
+                            <span>TV / Remote</span>
                         </button>
-                        <button type="button" class="quick-chip mp-chip"
+                        <button type="button" class="quick-chip mp-quick-tile"
                                 data-category="door" data-text="Electronic door lock is flashing red warning light and difficult to unlock.">
-                            <i class="bi bi-key"></i> Door Lock
-                        </button>
-                        <button type="button" class="quick-chip mp-chip"
-                                data-category="electr" data-text="Bedside electrical power outlet is not supplying power to devices.">
-                            <i class="bi bi-plug"></i> Dead Outlet
+                            <i class="bi bi-key"></i>
+                            <span>Door Lock</span>
                         </button>
                     </div>
                 </div>
@@ -259,16 +261,11 @@
                     @enderror
                 </div>
 
-                {{-- Action Buttons --}}
-                <div class="grid grid-cols-3 gap-2.5 pt-1">
-                    <a href="{{ route('guest.landing', $token) }}" class="mp-btn-ghost col-span-1">
-                        <i class="bi bi-arrow-left"></i> Back
-                    </a>
-                    <button type="submit" id="submitBtn" class="mp-btn col-span-2">
-                        <i class="bi bi-send"></i>
-                        <span>Submit Report</span>
-                    </button>
-                </div>
+                {{-- Primary Submit CTA --}}
+                <button type="submit" id="submitBtn" class="mp-btn w-full">
+                    <i class="bi bi-send"></i>
+                    <span>Submit Report</span>
+                </button>
             </form>
         </div>
 
@@ -328,12 +325,19 @@ document.querySelectorAll('.quick-chip').forEach(chip => {
     chip.addEventListener('click', function() {
         const text = this.getAttribute('data-text');
         const catKey = this.getAttribute('data-category');
+        const wasActive = this.classList.contains('is-active');
 
-        if (!textarea.value.trim() || textarea.value.length < 5) {
-            textarea.value = text;
-        } else if (!textarea.value.includes(text)) {
-            textarea.value = textarea.value.trim() + ' ' + text;
+        document.querySelectorAll('.quick-chip').forEach(c => c.classList.remove('is-active'));
+
+        if (wasActive && textarea.value.trim() === text) {
+            textarea.value = '';
+            if (catSelect) catSelect.selectedIndex = 0;
+            updateCount();
+            return;
         }
+
+        this.classList.add('is-active');
+        textarea.value = text;
 
         if (catSelect && catKey) {
             for (let i = 0; i < catSelect.options.length; i++) {
@@ -344,9 +348,6 @@ document.querySelectorAll('.quick-chip').forEach(chip => {
                 }
             }
         }
-
-        this.classList.add('is-active');
-        setTimeout(() => this.classList.remove('is-active'), 450);
 
         updateCount();
         textarea.focus();
