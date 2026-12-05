@@ -155,6 +155,27 @@
         {{-- ================================================================= --}}
         {{-- MODE 1: CLEAN MASTER LIST VIEW (Default when tapping Track)       --}}
         {{-- ================================================================= --}}
+
+        {{-- Compact Madison Park Editorial Hero Banner (matches Services & Repairs) --}}
+        <section class="mp-page-hero p-4 min-h-[104px] flex flex-col justify-between"
+                 style="background-image: linear-gradient(135deg, rgba(8,12,20,.92) 0%, rgba(8,12,20,.72) 100%), url('{{ asset('images/hotel/madison-hotel-panoramic.jpg') }}'); background-position: center; background-size: cover;">
+            <div class="flex items-center justify-between gap-2">
+                <p class="mp-eyebrow !mb-0">Room {{ $room->room_number }} &middot; Real-Time Updates</p>
+                <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10.5px] bg-[#080C14]/70 backdrop-blur-md border border-emerald-500/30 text-emerald-300 shrink-0">
+                    <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+                    Live
+                </span>
+            </div>
+            <div class="pt-3">
+                <h1 class="font-serif text-[1.25rem] font-semibold text-[#F6F1E7] leading-tight">
+                    My Orders &amp; Requests
+                </h1>
+                <p class="text-[11.5px] text-[#C8C2B5] mt-0.5">
+                    Tap any item below to view live progress or chat with Front Desk.
+                </p>
+            </div>
+        </section>
+
         <div class="flex items-center gap-2">
             <div class="track-tab-bar flex-1" role="tablist" aria-label="Order lists">
                 <button type="button" id="listTabBtn-active" role="tab" onclick="switchListTab('active')"
