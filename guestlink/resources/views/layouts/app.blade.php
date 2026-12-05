@@ -989,7 +989,7 @@
         @if($isFrontDesk)
         <div class="nav-section">
             <div class="nav-label">
-                <span>Command Center</span>
+                <span>Operations</span>
                 <span id="sidebarUrgentBadge" class="badge bg-danger text-white py-0 px-1 {{ $urgentReqs > 0 ? '' : 'd-none' }}" style="font-size:0.6rem;">{{ $urgentReqs }} Urgent</span>
             </div>
             <a href="{{ route('dashboard') }}" class="nav-item {{ request()->routeIs('dashboard') ? 'active' : '' }}">
@@ -1124,27 +1124,20 @@
                 <i class="bi bi-list fs-5"></i>
             </button>
             <div class="topbar-brand-title">
-                <span class="topbar-subtitle">Madison Park Hotel • Command Center</span>
+                <span class="topbar-subtitle">Madison Park Hotel</span>
                 <h2 class="topbar-title">@yield('page-title', 'Operations Dashboard')</h2>
             </div>
         </div>
 
         <div class="topbar-controls d-flex align-items-center gap-2 justify-content-end">
-            <!-- Unified Live Telemetry Strip (Clock + AI Triage) -->
-            <div class="topbar-telemetry d-none d-xl-inline-flex align-items-center" title="Hotel System Clock & AI Engine">
+            <!-- Live Hotel Clock -->
+            <div class="topbar-telemetry d-none d-xl-inline-flex align-items-center" title="Current Hotel Time">
                 <span class="topbar-tel-seg d-inline-flex align-items-center gap-1.5">
                     <i class="bi bi-clock topbar-tel-ico"></i>
                     <span class="widget-date" id="clockDate">{{ now()->format('D, M j') }}</span>
                     <span class="topbar-tel-dot">&middot;</span>
                     <span class="widget-clock" id="clockTime">{{ now()->format('h:i:s A') }}</span>
                 </span>
-                @if($isFrontDesk)
-                <span class="topbar-tel-divider" aria-hidden="true"></span>
-                <span class="topbar-tel-seg topbar-tel-ai d-inline-flex align-items-center gap-1.5" title="Gemini AI Triage Active">
-                    <i class="bi bi-stars"></i>
-                    <span>AI Triage</span>
-                </span>
-                @endif
             </div>
 
             <!-- Compact Clock for Tablet / Laptop Screens -->

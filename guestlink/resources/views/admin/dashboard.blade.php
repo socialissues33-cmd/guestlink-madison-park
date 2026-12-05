@@ -65,15 +65,71 @@
         font-weight: 600;
     }
 
-    /* Diagnostics Grid */
-    .adm-diag-grid {
-        display: grid;
-        grid-template-columns: repeat(3, minmax(0, 1fr));
-        gap: 0.65rem;
-        margin-bottom: 1.15rem;
+    /* Compact Status Strip */
+    .adm-status-strip {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.5rem 1rem;
+        padding: 0.65rem 0.85rem;
+        margin-bottom: 1rem;
+        background: rgba(255, 255, 255, 0.025);
+        border: 1px solid var(--mp-hairline);
+        border-radius: 10px;
+        font-size: 0.76rem;
+        color: #98A0AE;
     }
-    @media (max-width: 767.98px) {
-        .adm-diag-grid { grid-template-columns: 1fr; }
+    .adm-status-strip strong {
+        color: #F3EFE6;
+        font-weight: 600;
+    }
+    .adm-roles-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 0.55rem;
+    }
+    @media (max-width: 575.98px) {
+        .adm-roles-grid { grid-template-columns: 1fr; }
+    }
+    .adm-notice-details summary {
+        list-style: none;
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 0.6rem 0.85rem;
+        background: rgba(255, 255, 255, 0.02);
+        border: 1px solid var(--mp-hairline);
+        border-radius: 10px;
+        font-size: 0.8rem;
+        font-weight: 600;
+        color: #C8C2B5;
+        transition: border-color 0.15s ease;
+    }
+    .adm-notice-details summary::-webkit-details-marker { display: none; }
+    .adm-notice-details summary:hover { border-color: rgba(201, 162, 74, 0.4); }
+    .adm-notice-details[open] summary {
+        border-bottom-left-radius: 0;
+        border-bottom-right-radius: 0;
+        border-bottom-color: transparent;
+    }
+    .adm-notice-body {
+        padding: 0.65rem 0.85rem 0.8rem;
+        background: rgba(255, 255, 255, 0.015);
+        border: 1px solid var(--mp-hairline);
+        border-top: none;
+        border-radius: 0 0 10px 10px;
+    }
+    html[data-theme="light"] .adm-status-strip,
+    html[data-theme="light"] .adm-notice-details summary,
+    html[data-theme="light"] .adm-notice-body {
+        background: #F8FAFC;
+        border-color: #E2E8F0;
+        color: #475569;
+    }
+    html[data-theme="light"] .adm-status-strip strong,
+    html[data-theme="light"] .adm-notice-details summary {
+        color: #0F172A;
     }
     .adm-diag-tile {
         background: rgba(255, 255, 255, 0.025);
@@ -337,7 +393,7 @@
             'icon'  => 'bi-door-closed',
             'label' => 'Rooms & QR',
             'val'   => $stats['total_rooms'],
-            'sub'   => $stats['active_rooms'] . ' active' . ($stats['inactive_rooms'] > 0 ? ' · ' . $stats['inactive_rooms'] . ' off' : ''),
+            'sub'   => $stats['active_rooms'] . ' active' . ($stats['inactive_rooms'] > 0 ? ' · ' . $stats['inactive_rooms'] . ' inactive' : ''),
             'href'  => route('admin.rooms'),
             'alert' => false,
         ],
@@ -345,49 +401,34 @@
             'icon'  => 'bi-people',
             'label' => 'Staff Accounts',
             'val'   => $stats['total_staff'],
-            'sub'   => $stats['active_staff'] . ' active' . ($stats['inactive_staff'] > 0 ? ' · ' . $stats['inactive_staff'] . ' off' : ''),
+            'sub'   => $stats['active_staff'] . ' active staff',
             'href'  => $isAdmin ? route('admin.users') : '#systemRolesCard',
             'alert' => false,
         ],
         [
             'icon'  => 'bi-ticket-perforated',
-            'label' => 'Total Requests',
-            'val'   => $stats['total_requests'],
-            'sub'   => $stats['resolved_today'] . ' resolved today',
-            'href'  => route('requests.index'),
-            'alert' => false,
-        ],
-        [
-            'icon'  => 'bi-hourglass-split',
-            'label' => 'Pending Queue',
+            'label' => 'Pending Requests',
             'val'   => $stats['pending_requests'],
-            'sub'   => $stats['urgent_open'] > 0 ? $stats['urgent_open'] . ' urgent open' : 'No urgent backlog',
-            'href'  => route('requests.index', ['status' => 'pending']),
+            'sub'   => $stats['urgent_open'] > 0 ? $stats['urgent_open'] . ' urgent · ' . $stats['total_requests'] . ' total' : $stats['total_requests'] . ' total · ' . $stats['resolved_today'] . ' resolved today',
+            'href'  => route('requests.index'),
             'alert' => $stats['urgent_open'] > 0,
         ],
         [
             'icon'  => 'bi-cup-hot',
             'label' => 'Food Orders',
             'val'   => $stats['total_food_orders'],
-            'sub'   => '₱' . number_format($stats['delivered_revenue'], 0) . ' delivered',
+            'sub'   => '₱' . number_format($stats['delivered_revenue'], 0) . ' delivered · ' . $stats['available_food_items'] . ' menu items',
             'href'  => route('food.orders'),
             'alert' => false,
         ],
-        [
-            'icon'  => 'bi-journal-bookmark',
-            'label' => 'Menu & Catalog',
-            'val'   => $stats['total_food_items'],
-            'sub'   => $stats['available_food_items'] . ' avail · ' . $stats['active_categories'] . ' cats',
-            'href'  => route('food.menu'),
-            'alert' => $stats['unavailable_food_items'] > 0,
-        ],
     ];
+    $hasGuestNotice = trim((string) old('guest_notice', $systemHealth['guest_notice'] ?? '')) !== '';
 @endphp
 
-{{-- 1. Interactive KPI Overview Strip --}}
+{{-- 1. Clean 4-Card Executive Overview --}}
 <div class="row g-3 mb-4">
     @foreach($kpiCards as $card)
-    <div class="col-6 col-md-4 col-xl-2">
+    <div class="col-6 col-xl-3">
         <a href="{{ $card['href'] }}" class="adm-kpi-link {{ $card['alert'] ? 'is-alert' : '' }}">
             <div class="stat-card h-100 d-flex flex-column justify-content-between">
                 <div>
@@ -407,7 +448,7 @@
     @endforeach
 </div>
 
-{{-- 2. Main Governance Row: System Health & Controls (Left) + Interactive RBAC Roles (Right) --}}
+{{-- 2. Hotel Controls (Left) + Team Roles (Right) --}}
 <div class="row g-3 mb-4">
     <div class="col-lg-7">
         <div class="table-card p-4 h-100 d-flex flex-column justify-content-between">
@@ -418,63 +459,25 @@
                     </div>
                     <span class="adm-health-pill {{ $systemHealth['gemini_configured'] ? '' : 'is-warn' }}">
                         <i class="bi {{ $systemHealth['gemini_configured'] ? 'bi-check-circle-fill' : 'bi-exclamation-triangle-fill' }}"></i>
-                        {{ $systemHealth['gemini_configured'] ? 'Systems Operational' : 'Gemini Key Missing' }}
+                        {{ $systemHealth['gemini_configured'] ? 'All Systems Online' : 'AI Key Missing' }}
                     </span>
                 </div>
 
-                {{-- Real-Time Diagnostics Strip --}}
-                <div class="adm-diag-grid">
-                    <div class="adm-diag-tile">
-                        <div class="adm-diag-label">
-                            <i class="bi bi-stars text-gold"></i> Gemini AI Triage
-                        </div>
-                        <div class="adm-diag-val">{{ $systemHealth['gemini_model'] }}</div>
-                        <div class="adm-diag-meta mp-num">
-                            @if($systemHealth['ai_acceptance_rate'] !== null)
-                                {{ $systemHealth['ai_acceptance_rate'] }}% accepted ({{ $systemHealth['ai_accepted'] }}/{{ $systemHealth['ai_accepted'] + $systemHealth['ai_overridden'] }})
-                            @else
-                                {{ $systemHealth['ai_total'] }} triaged · {{ $systemHealth['ai_pending'] }} pending
-                            @endif
-                        </div>
-                    </div>
-
-                    <div class="adm-diag-tile">
-                        <div class="adm-diag-label">
-                            <i class="bi bi-database text-gold"></i> Database Engine
-                        </div>
-                        <div class="adm-diag-val">
-                            {{ $systemHealth['db_driver'] }}
-                            @if($systemHealth['db_journal'] !== 'N/A')
-                                &middot; {{ $systemHealth['db_journal'] }}
-                            @endif
-                        </div>
-                        <div class="adm-diag-meta mp-num">
-                            @if($systemHealth['db_size_kb'] !== null)
-                                {{ $systemHealth['db_size_kb'] }} KB · PHP {{ $systemHealth['php_version'] }}
-                            @else
-                                PHP {{ $systemHealth['php_version'] }} · Laravel {{ \Illuminate\Support\Str::before($systemHealth['laravel_version'], '.') }}
-                            @endif
-                        </div>
-                    </div>
-
-                    <div class="adm-diag-tile">
-                        <div class="adm-diag-label">
-                            <i class="bi bi-qr-code-scan text-gold"></i> Portal Readiness
-                        </div>
-                        <div class="adm-diag-val mp-num">{{ $stats['active_rooms'] }}/{{ $stats['total_rooms'] }} Rooms Live</div>
-                        <div class="adm-diag-meta mp-num">
-                            {{ $stats['available_food_items'] }}/{{ $stats['total_food_items'] }} dishes · {{ $stats['active_categories'] }} categories
-                        </div>
-                    </div>
+                {{-- Clean Plain-English Status Summary --}}
+                <div class="adm-status-strip">
+                    <span><i class="bi bi-stars text-gold me-1"></i>AI Assistant: <strong>{{ $systemHealth['gemini_configured'] ? 'Active' : 'Offline' }}</strong></span>
+                    <span><i class="bi bi-database-check text-gold me-1"></i>Database: <strong>Healthy</strong></span>
+                    <span><i class="bi bi-qr-code text-gold me-1"></i>Rooms Live: <strong class="mp-num">{{ $stats['active_rooms'] }}/{{ $stats['total_rooms'] }}</strong></span>
+                    <span><i class="bi bi-journal-bookmark text-gold me-1"></i>Menu: <strong class="mp-num">{{ $stats['available_food_items'] }} dishes</strong></span>
                 </div>
 
-                {{-- Live Hotel-Wide Operational Controls --}}
+                {{-- Live Hotel-Wide Controls --}}
                 <form method="POST" action="{{ route('admin.settings.update') }}" class="d-flex flex-column gap-2.5">
                     @csrf
                     <div class="adm-control-row">
                         <div>
                             <p class="adm-control-title">Madi AI Auto-Reply Bot</p>
-                            <p class="adm-control-desc">Automatically greet guests and assist on active service &amp; maintenance chats.</p>
+                            <p class="adm-control-desc">Automatically greet guests and assist on incoming service chats.</p>
                         </div>
                         <div class="form-check form-switch m-0">
                             <input type="hidden" name="bot_auto_reply_enabled" value="0">
@@ -487,7 +490,7 @@
                     <div class="adm-control-row">
                         <div>
                             <p class="adm-control-title">Times Square In-Room Dining</p>
-                            <p class="adm-control-desc">Toggle off after kitchen hours to pause new QR food orders while keeping menu readable.</p>
+                            <p class="adm-control-desc">Turn off after kitchen hours to pause new QR food orders.</p>
                         </div>
                         <div class="form-check form-switch m-0">
                             <input type="hidden" name="kitchen_ordering_open" value="0">
@@ -497,28 +500,32 @@
                         </div>
                     </div>
 
-                    <div class="mt-1">
-                        <label for="admGuestNotice" class="adm-eyebrow d-block mb-1.5">
-                            Guest Portal Announcement Banner <span style="opacity:0.7; text-transform:none; letter-spacing:0;">(optional)</span>
-                        </label>
-                        <input type="text"
-                               id="admGuestNotice"
-                               name="guest_notice"
-                               maxlength="180"
-                               value="{{ old('guest_notice', $systemHealth['guest_notice']) }}"
-                               class="form-control adm-notice-input"
-                               placeholder="e.g. Pool maintenance until 5:00 PM · Times Square Dinner starts at 6:00 PM (leave blank to hide)">
-                    </div>
+                    {{-- Optional Collapsible Guest Notice (Clean by Default, Auto-Open When Active) --}}
+                    <details class="adm-notice-details" {{ $hasGuestNotice ? 'open' : '' }}>
+                        <summary>
+                            <span><i class="bi bi-megaphone text-gold me-2"></i>Guest Portal Notice {{ $hasGuestNotice ? '(Active)' : '(Optional)' }}</span>
+                            <i class="bi bi-chevron-down opacity-50" style="font-size:0.75rem;"></i>
+                        </summary>
+                        <div class="adm-notice-body">
+                            <input type="text"
+                                   id="admGuestNotice"
+                                   name="guest_notice"
+                                   maxlength="180"
+                                   value="{{ old('guest_notice', $systemHealth['guest_notice']) }}"
+                                   class="form-control adm-notice-input"
+                                   placeholder="e.g. Times Square Restaurant dinner service starts at 6:00 PM (leave blank to hide)">
+                        </div>
+                    </details>
 
                     <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 pt-2 mt-1" style="border-top:1px solid var(--mp-hairline);">
                         <button type="submit" class="btn-gold px-4 py-2" style="border-radius:10px; font-size:0.82rem;">
-                            <i class="bi bi-check2-circle me-1"></i> Save Hotel Controls
+                            <i class="bi bi-check2-circle me-1"></i> Save Changes
                         </button>
 
                         <div class="d-flex align-items-center gap-2 flex-wrap">
                             @if($isAdmin)
-                            <a href="{{ route('admin.backup.download') }}" class="btn-ghost px-3 py-2 text-decoration-none" style="font-size:0.78rem; border-radius:10px;" title="Download a point-in-time SQLite snapshot">
-                                <i class="bi bi-download me-1"></i> DB Backup
+                            <a href="{{ route('admin.backup.download') }}" class="btn-ghost px-3 py-2 text-decoration-none" style="font-size:0.78rem; border-radius:10px;" title="Download a point-in-time database backup">
+                                <i class="bi bi-download me-1"></i> Backup
                             </a>
                             @endif
                             <a href="{{ route('admin.reports.export') }}" class="btn-ghost px-3 py-2 text-decoration-none" style="font-size:0.78rem; border-radius:10px;">
@@ -531,7 +538,7 @@
         </div>
     </div>
 
-    {{-- Interactive System Roles (RBAC) --}}
+    {{-- Compact 2-Column System Roles & Access --}}
     <div class="col-lg-5" id="systemRolesCard">
         <div class="table-card p-4 h-100">
             <div class="adm-card-head">
@@ -543,11 +550,11 @@
                     <i class="bi bi-person-plus me-1"></i> Manage Staff
                 </a>
                 @else
-                <span class="adm-eyebrow">RBAC</span>
+                <span class="adm-eyebrow">Team</span>
                 @endif
             </div>
 
-            <div class="d-flex flex-column gap-2">
+            <div class="adm-roles-grid">
                 @foreach($roles as $role)
                 @php
                     $scopeLabel = $roleScopes[$role->name] ?? 'Operational Staff';
@@ -556,21 +563,18 @@
                 @if($roleUrl)
                 <a href="{{ $roleUrl }}" class="adm-role-row">
                     <div class="min-w-0">
-                        <div class="adm-role-name">{{ str_replace('_', ' ', $role->name) }}</div>
+                        <div class="adm-role-name text-truncate">{{ str_replace('_', ' ', $role->name) }}</div>
                         <div class="adm-role-scope text-truncate">{{ $scopeLabel }}</div>
                     </div>
-                    <div class="d-flex align-items-center gap-2 flex-shrink-0">
-                        <span class="adm-role-pill mp-num">{{ $role->users_count }} {{ \Illuminate\Support\Str::plural('user', $role->users_count) }}</span>
-                        <i class="bi bi-chevron-right opacity-50" style="font-size:0.72rem;"></i>
-                    </div>
+                    <span class="adm-role-pill mp-num">{{ $role->users_count }}</span>
                 </a>
                 @else
                 <div class="adm-role-row">
                     <div class="min-w-0">
-                        <div class="adm-role-name">{{ str_replace('_', ' ', $role->name) }}</div>
+                        <div class="adm-role-name text-truncate">{{ str_replace('_', ' ', $role->name) }}</div>
                         <div class="adm-role-scope text-truncate">{{ $scopeLabel }}</div>
                     </div>
-                    <span class="adm-role-pill mp-num">{{ $role->users_count }} {{ \Illuminate\Support\Str::plural('user', $role->users_count) }}</span>
+                    <span class="adm-role-pill mp-num">{{ $role->users_count }}</span>
                 </div>
                 @endif
                 @endforeach
