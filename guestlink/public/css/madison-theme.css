@@ -4231,3 +4231,38 @@ html[data-theme="light"] body .mp-quick-tile.is-active {
     color: #5E4005 !important;
     font-weight: 600 !important;
 }
+
+/* Tracker History Filter Pills (All / Active / Completed) */
+.track-filter-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.38rem 0.78rem;
+    border-radius: 999px;
+    font-size: 0.72rem;
+    font-weight: 600;
+    color: #98A0AE;
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid rgba(255, 255, 255, 0.09);
+    cursor: pointer;
+    transition: all 0.16s ease;
+}
+.track-filter-pill:hover {
+    color: #F6F1E7;
+    border-color: rgba(201, 162, 74, 0.4);
+}
+.track-filter-pill.is-active {
+    background: rgba(201, 162, 74, 0.16);
+    border-color: var(--mp-gold);
+    color: var(--mp-gold-bright);
+}
+html[data-theme="light"] body .track-filter-pill {
+    background: #FFFFFF !important;
+    border-color: #CBD5E1 !important;
+    color: #475569 !important;
+}
+html[data-theme="light"] body .track-filter-pill.is-active {
+    background: #FDF7E7 !important;
+    border-color: #C49B3E !important;
+    color: #5E4005 !important;
+}

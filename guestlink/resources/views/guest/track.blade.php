@@ -180,8 +180,8 @@
                             <i class="bi {{ $isEventReq ? 'bi-calendar-event' : ($request_->type === 'maintenance' ? 'bi-wrench-adjustable' : 'bi-bell') }}"></i>
                         </span>
                         <div class="min-w-0">
-                            <div class="font-serif font-semibold text-base text-[#F6F1E7] leading-tight">
-                                {{ $isEventReq ? 'Event Inquiry & Hold' : ucfirst($request_->type) . ' Request' }}
+                            <div class="font-serif font-semibold text-base text-[#F6F1E7] leading-tight truncate">
+                                {{ $isEventReq ? 'Event Inquiry & Hold' : ($request_->category?->name ?? ucfirst($request_->type) . ' Request') }}
                             </div>
                             <div class="text-[11px] font-mono text-[color:var(--mp-gold)] tracking-wider mt-0.5 truncate">
                                 {{ $request_->reference_number }}
@@ -266,47 +266,28 @@
                 </div>
                 @endif
 
-                {{-- Description & Attached Photo --}}
-                <div class="p-3.5 rounded-xl bg-[#080C14]/85 border border-[color:var(--mp-hairline)] space-y-2.5">
-                    <div class="mp-label !mb-0">Details</div>
-                    <div class="text-[13px] text-[#E7E2D7] leading-relaxed">{{ $request_->description }}</div>
+                {{-- Clean Request Details & Assigned Team (No internal staff jargon) --}}
+                <div class="pt-3 border-t border-[color:var(--mp-hairline)] space-y-2.5">
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="text-[11px] font-semibold uppercase tracking-wider text-[#8C94A4]">Request Details</span>
+                        @if(!empty($request_->department))
+                        <span id="liveRequestDept" class="text-[11px] text-[#98A0AE] inline-flex items-center gap-1">
+                            <i class="bi bi-people text-[color:var(--mp-gold)]"></i>
+                            <span>{{ $request_->department }}</span>
+                        </span>
+                        @endif
+                    </div>
+                    <p class="text-[13px] text-[#E7E2D7] leading-relaxed m-0">{{ $request_->description }}</p>
 
                     @if(!empty($request_->photo_path))
-                    <div class="pt-2.5 border-t border-[color:var(--mp-hairline)]">
-                        <div class="mp-label !mb-2 flex items-center gap-1.5">
-                            <i class="bi bi-camera text-[color:var(--mp-gold)]"></i> Attached Photo
-                        </div>
+                    <div class="pt-2">
                         <a href="{{ asset($request_->photo_path) }}" target="_blank" class="block rounded-xl overflow-hidden border border-[color:var(--mp-hairline-md)] max-h-48 group relative">
-                            <img src="{{ asset($request_->photo_path) }}" alt="Attached maintenance defect" class="w-full max-h-48 object-cover group-hover:scale-[1.02] transition-transform duration-300">
+                            <img src="{{ asset($request_->photo_path) }}" alt="Attached photo" class="w-full max-h-48 object-cover group-hover:scale-[1.02] transition-transform duration-300">
                             <span class="mp-photo-badge absolute bottom-2 right-2 bg-[#080C14]/80 backdrop-blur-sm text-[11px] text-[#F6F1E7] px-2.5 py-1 rounded-lg border border-white/15">
-                                <i class="bi bi-zoom-in mr-1"></i>View
+                                <i class="bi bi-zoom-in mr-1"></i>View Photo
                             </span>
                         </a>
                     </div>
-                    @endif
-                </div>
-
-                {{-- Meta Tags --}}
-                <div class="flex flex-wrap gap-1.5 text-xs">
-                    @if(!empty($request_->category))
-                    <span class="px-2.5 py-1 rounded-lg bg-white/[0.04] border border-[color:var(--mp-hairline-md)] text-[#E7E2D7] text-[11px] font-medium">
-                        {{ $request_->category->name }}
-                    </span>
-                    @endif
-                    @if(!empty($request_->priority))
-                    <span id="liveRequestPriority" class="px-2.5 py-1 rounded-lg bg-white/[0.04] border border-[color:var(--mp-hairline-md)] text-[color:var(--mp-gold-bright)] text-[11px] font-medium">
-                        Priority: {{ ucfirst($request_->priority) }}
-                    </span>
-                    @endif
-                    @if(!empty($request_->department))
-                    <span id="liveRequestDept" class="px-2.5 py-1 rounded-lg bg-white/[0.04] border border-[color:var(--mp-hairline-md)] text-[#C8C2B5] text-[11px] font-medium">
-                        {{ $request_->department }}
-                    </span>
-                    @endif
-                    @if(!empty($request_->aiTriage))
-                    <span class="px-2.5 py-1 rounded-lg bg-[rgba(201,162,74,0.08)] border border-[color:var(--mp-line)] text-[color:var(--mp-gold-bright)] text-[11px] font-medium inline-flex items-center gap-1">
-                        <i class="bi bi-stars"></i> AI Triaged
-                    </span>
                     @endif
                 </div>
 
@@ -648,19 +629,22 @@
             </div>
         @endif
 
-        {{-- Clean Vertical Switcher for Other Orders & Requests (Standard App Pattern) --}}
+        {{-- Other Active Items Only (Never mixes completed/delivered history under Live Status) --}}
         @php
-            $otherOrders = ($recentOrders ?? collect([]))->filter(fn($o) => $o->reference_number !== $refNumber)->take(4);
-            $otherRequests = ($recentRequests ?? collect([]))->filter(fn($r) => $r->reference_number !== $refNumber)->take(4);
+            $otherActiveOrders = ($recentOrders ?? collect([]))
+                ->filter(fn($o) => $o->reference_number !== $refNumber && !in_array($o->status, ['delivered', 'cancelled'], true));
+            $otherActiveRequests = ($recentRequests ?? collect([]))
+                ->filter(fn($r) => $r->reference_number !== $refNumber && !in_array($r->status, ['resolved', 'closed'], true));
+            $otherActiveTotal = $otherActiveOrders->count() + $otherActiveRequests->count();
         @endphp
-        @if($otherOrders->count() > 0 || $otherRequests->count() > 0)
-        <section class="space-y-2 pt-1">
+        @if($otherActiveTotal > 0)
+        <section class="space-y-2 pt-0.5">
             <div class="flex items-center justify-between px-0.5">
-                <span class="mp-label !mb-0">Your Other Orders &amp; Requests</span>
+                <span class="text-[11px] font-semibold uppercase tracking-wider text-[#8C94A4]">Other Active Items ({{ $otherActiveTotal }})</span>
                 <button type="button" onclick="switchTrackTab('history')" class="text-[11px] font-medium text-[color:var(--mp-gold-bright)] hover:underline cursor-pointer">View all &rarr;</button>
             </div>
             <div class="space-y-2">
-                @foreach($otherOrders as $oItem)
+                @foreach($otherActiveOrders as $oItem)
                 @php
                     $oFirstDish = $oItem->orderItems?->first()?->foodItem?->name;
                     $oQtySum    = $oItem->orderItems?->sum('quantity') ?? 0;
@@ -683,13 +667,13 @@
                         </div>
                     </div>
                     <div class="flex items-center gap-1.5 shrink-0">
-                        <span class="mp-status-pill !py-0.5 !px-2 !text-[10px] {{ $oItem->status === 'delivered' ? 'is-done' : '' }}">{{ ucfirst($oItem->status) }}</span>
+                        <span class="mp-status-pill !py-0.5 !px-2 !text-[10px]">{{ ucfirst($oItem->status) }}</span>
                         <i class="bi bi-chevron-right text-xs text-[#6E7788]"></i>
                     </div>
                 </a>
                 @endforeach
 
-                @foreach($otherRequests as $rItem)
+                @foreach($otherActiveRequests as $rItem)
                 @php
                     $rIsEvt = method_exists($rItem, 'isEventInquiry') && $rItem->isEventInquiry();
                     $rTitle = $rIsEvt ? 'Event Inquiry' : ($rItem->category?->name ?? ucfirst($rItem->type) . ' Request');
@@ -700,54 +684,62 @@
                         <span class="mp-icon !w-8 !h-8 !text-xs shrink-0"><i class="bi {{ $rIsEvt ? 'bi-calendar-event' : ($rItem->type === 'maintenance' ? 'bi-wrench-adjustable' : 'bi-bell') }}"></i></span>
                         <div class="min-w-0">
                             <div class="text-xs font-semibold text-[#F6F1E7] truncate">{{ $rTitle }}</div>
-                            <div class="text-[11px] text-[#8C94A4] truncate">{{ \Illuminate\Support\Str::limit($rItem->description, 40) }}</div>
+                            <div class="text-[11px] text-[#8C94A4] truncate">#{{ $rItem->reference_number }}</div>
                         </div>
                     </div>
                     <div class="flex items-center gap-1.5 shrink-0">
-                        <span class="mp-status-pill !py-0.5 !px-2 !text-[10px] {{ in_array($rItem->status, ['resolved', 'closed']) ? 'is-done' : '' }}">{{ str_replace('_', ' ', ucfirst($rItem->status)) }}</span>
+                        <span class="mp-status-pill !py-0.5 !px-2 !text-[10px]">{{ str_replace('_', ' ', ucfirst($rItem->status)) }}</span>
                         <i class="bi bi-chevron-right text-xs text-[#6E7788]"></i>
                     </div>
                 </a>
                 @endforeach
             </div>
         </section>
+        @elseif($totalHistoryCount > 1)
+        <button type="button" onclick="switchTrackTab('history')"
+                class="mp-card w-full p-3.5 flex items-center justify-between gap-2 text-left cursor-pointer">
+            <span class="flex items-center gap-2.5 text-xs font-medium text-[#E7E2D7]">
+                <i class="bi bi-clock-history text-[color:var(--mp-gold)]"></i>
+                <span>View all {{ $totalHistoryCount }} orders, requests &amp; suite bill</span>
+            </span>
+            <i class="bi bi-chevron-right text-xs text-[#8C94A4]"></i>
+        </button>
         @endif
 
         </div>{{-- /trackPanel-status --}}
 
-        {{-- TAB PANEL 2: FRONT DESK & MADI AI CHAT --}}
+        {{-- TAB PANEL 2: FRONT DESK CHAT --}}
         <div id="trackPanel-chat" class="space-y-4 {{ $defaultTrackTab === 'chat' ? '' : 'hidden' }}">
-        <div id="guestChatCard" class="mp-surface p-4 sm:p-5 space-y-3.5">
-            <div class="flex items-center justify-between gap-2 pb-3 border-b border-[color:var(--mp-hairline)]">
+        <div id="guestChatCard" class="mp-surface p-4 space-y-3">
+            <div class="flex items-center justify-between gap-2 pb-2.5 border-b border-[color:var(--mp-hairline)]">
                 <div class="flex items-center gap-2.5 min-w-0">
-                    <span class="mp-icon !w-9 !h-9 !text-sm"><i class="bi bi-chat-dots"></i></span>
+                    <span class="mp-icon !w-9 !h-9 !text-sm shrink-0"><i class="bi bi-chat-dots"></i></span>
                     <div class="min-w-0">
-                        <div class="flex items-center gap-2 flex-wrap">
-                            <h3 class="font-serif font-semibold text-sm text-[#F6F1E7] leading-tight">Front Desk Chat</h3>
-                            <span id="chatTicketRefBadge" class="font-mono text-[11px] px-2 py-0.5 rounded-md bg-white/[0.04] border border-[color:var(--mp-hairline-md)] text-[color:var(--mp-gold-bright)]">
-                                {{ $chatTarget?->reference_number ?? 'Room ' . ($room->room_number ?? '201') }}
-                            </span>
-                        </div>
-                        <p class="text-[11px] text-[#8C94A4] mt-0.5">Direct messaging with staff &amp; Madi AI</p>
+                        <h3 class="font-serif font-semibold text-sm text-[#F6F1E7] leading-tight">Front Desk Chat</h3>
+                        <p class="text-[11px] text-[#8C94A4] mt-0.5 truncate">
+                            Direct message with staff
+                            @if(!empty($chatTarget?->reference_number))
+                                &middot; <span id="chatTicketRefBadge" class="font-mono text-[color:var(--mp-gold-bright)]">#{{ $chatTarget->reference_number }}</span>
+                            @else
+                                &middot; <span id="chatTicketRefBadge" class="text-[color:var(--mp-gold-bright)]">Room {{ $room->room_number ?? '201' }}</span>
+                            @endif
+                        </p>
                     </div>
                 </div>
-                <span id="guestChatStatusBadge" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] bg-emerald-500/10 border border-emerald-500/25 text-emerald-300 shrink-0">
-                    <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
-                    Live
-                </span>
             </div>
 
             {{-- Chat Messages Thread --}}
-            <div id="guestChatThread" class="p-3.5 rounded-xl bg-[#080C14]/90 border border-[color:var(--mp-hairline)] max-h-64 min-h-[140px] overflow-y-auto space-y-3 no-scrollbar">
+            <div id="guestChatThread" class="p-3 rounded-xl bg-[#080C14]/90 border border-[color:var(--mp-hairline)] max-h-64 min-h-[150px] overflow-y-auto space-y-2.5 no-scrollbar">
                 @if(count($chatMessages) > 0)
                     @foreach($chatMessages as $msg)
                     @php
                         $isGuestMsg = $msg->sender_type === 'guest';
                         $isAiBotMsg = !$isGuestMsg && (str_contains($msg->sender_name ?? '', 'AI') || str_contains($msg->sender_name ?? '', 'Auto-Reply'));
+                        $senderLabel = $isGuestMsg ? 'You' : ($isAiBotMsg ? 'Front Desk (Auto-Reply)' : ($msg->sender_name ?? 'Front Desk'));
                     @endphp
                     <div class="chat-msg-row flex flex-col {{ $isGuestMsg ? 'items-end' : 'items-start' }}" data-msg-id="{{ $msg->id }}">
-                        <span class="text-[11px] {{ $isAiBotMsg ? 'text-[color:var(--mp-gold-bright)] font-medium' : 'text-[#7D8696]' }} mb-1 px-0.5">
-                            {{ $isGuestMsg ? 'You' : ($msg->sender_name ?? 'Front Desk') }} &middot; {{ $msg->formatted_time ?? ($msg->created_at ? $msg->created_at->diffForHumans(null, true) : 'Now') }}
+                        <span class="text-[10.5px] {{ $isAiBotMsg ? 'text-[color:var(--mp-gold-bright)] font-medium' : 'text-[#7D8696]' }} mb-1 px-0.5">
+                            {{ $senderLabel }} &middot; {{ $msg->formatted_time ?? ($msg->created_at ? $msg->created_at->diffForHumans(null, true) : 'Now') }}
                         </span>
                         <div class="px-3.5 py-2.5 rounded-2xl max-w-[85%] text-xs leading-relaxed {{ $isGuestMsg ? 'bg-[rgba(201,162,74,0.16)] border border-[color:var(--mp-line-strong)] text-[#F6F1E7] rounded-br-sm' : ($isAiBotMsg ? 'bg-[#11192A] border border-[color:var(--mp-line)] text-[#E7E2D7] rounded-bl-sm' : 'bg-[#141D2E] border border-[color:var(--mp-hairline-md)] text-[#E7E2D7] rounded-bl-sm') }}">
                             {{ $msg->message }}
@@ -757,30 +749,27 @@
                 @else
                     <div id="emptyChatPlaceholder" class="text-center py-6 space-y-1">
                         <div class="text-xs font-medium text-[#C8C2B5]">Room {{ $room->room_number ?? '201' }} Direct Line</div>
-                        <div class="text-[11.5px] text-[#7D8696]">Send a message below to reach our front desk team anytime.</div>
+                        <div class="text-[11.5px] text-[#7D8696]">Send a message below to reach our Front Desk team anytime.</div>
                     </div>
                 @endif
             </div>
 
-            {{-- Quick Prompt Chips --}}
-            <div id="guestQuickChips" class="flex gap-1.5 overflow-x-auto no-scrollbar py-0.5">
-                <button type="button" onclick="insertGuestPrompt('Any update on this please?')" class="mp-chip shrink-0 !text-[11px] !py-1 !px-2.5">
+            {{-- Clean Quick Reply Chips (Wrapped cleanly — zero horizontal clipping) --}}
+            <div id="guestQuickChips" class="flex flex-wrap gap-1.5">
+                <button type="button" onclick="insertGuestPrompt('Any update on this please?')" class="mp-chip !text-[11px] !py-1 !px-2.5">
                     <i class="bi bi-clock"></i> Any update?
                 </button>
-                <button type="button" onclick="insertGuestPrompt('I am currently inside the room.')" class="mp-chip shrink-0 !text-[11px] !py-1 !px-2.5">
-                    <i class="bi bi-door-open"></i> Inside room
+                <button type="button" onclick="insertGuestPrompt('I am currently inside the room.')" class="mp-chip !text-[11px] !py-1 !px-2.5">
+                    <i class="bi bi-door-open"></i> I'm in the room
                 </button>
-                <button type="button" onclick="insertGuestPrompt('Could we please get extra towels and bottled water?')" class="mp-chip shrink-0 !text-[11px] !py-1 !px-2.5">
-                    <i class="bi bi-droplet"></i> Towels &amp; Water
-                </button>
-                <button type="button" onclick="insertGuestPrompt('Thank you so much!')" class="mp-chip shrink-0 !text-[11px] !py-1 !px-2.5">
-                    <i class="bi bi-heart"></i> Thank you
+                <button type="button" onclick="insertGuestPrompt('Thank you so much!')" class="mp-chip !text-[11px] !py-1 !px-2.5">
+                    <i class="bi bi-check2"></i> Thank you
                 </button>
             </div>
 
             {{-- Chat Message Input Form --}}
             <form id="guestChatForm" onsubmit="handleSendGuestMessage(event)" class="flex gap-2">
-                <input type="text" id="guestMessageInput" placeholder="Write a message to front desk..."
+                <input type="text" id="guestMessageInput" placeholder="Write a message to Front Desk..."
                        class="mp-input flex-1 !py-2.5 !text-xs">
                 <button type="submit" id="guestSendBtn" aria-label="Send message"
                         class="mp-btn !min-h-[40px] !px-4 !py-2 !text-xs shrink-0">
@@ -790,98 +779,137 @@
         </div>
         </div>{{-- /trackPanel-chat --}}
 
-        {{-- TAB PANEL 3: HISTORY & SUITE BILL --}}
-        <div id="trackPanel-history" class="space-y-4 {{ $defaultTrackTab === 'history' ? '' : 'hidden' }}">
+        {{-- TAB PANEL 3: ALL ORDERS & REQUESTS (Clean Active vs Completed Split + Suite Bill) --}}
+        @php
+            $allHistoryItems = collect();
+            foreach (($recentOrders ?? collect()) as $ord) {
+                $ordDineIn    = method_exists($ord, 'isDineIn') && $ord->isDineIn();
+                $ordPayDirect = method_exists($ord, 'isPayOnArrival') && $ord->isPayOnArrival();
+                $hFirstDish   = $ord->orderItems?->first()?->foodItem?->name;
+                $hQtySum      = $ord->orderItems?->sum('quantity') ?? 0;
+                $hDishSummary = $hFirstDish
+                    ? $hFirstDish . ($hQtySum > 1 ? ' +' . ($hQtySum - 1) . ' more' : '')
+                    : ($ordDineIn ? 'Times Square Dine-In' : 'In-Room Dining');
+                $isDone = in_array($ord->status, ['delivered', 'cancelled'], true);
+                $allHistoryItems->push([
+                    'kind'        => 'order',
+                    'ref'         => $ord->reference_number,
+                    'icon'        => $ordDineIn ? 'bi-shop' : 'bi-cup-hot',
+                    'title'       => $hDishSummary,
+                    'meta'        => '₱' . number_format($ord->total_amount, 2) . ' · #' . $ord->reference_number,
+                    'sub'         => !empty($ord->scheduled_label)
+                        ? 'Scheduled: ' . $ord->scheduled_label
+                        : ($ordPayDirect ? ($ordDineIn ? 'Pay at Cashier' : 'Pay on Delivery') : 'Charge to Room'),
+                    'status'      => ucfirst($ord->status),
+                    'is_done'     => $isDone,
+                    'is_current'  => $ord->reference_number === $refNumber,
+                    'created_at'  => $ord->created_at?->timestamp ?? 0,
+                ]);
+            }
+            foreach (($recentRequests ?? collect()) as $req) {
+                $isRecentEvent = method_exists($req, 'isEventInquiry') && $req->isEventInquiry();
+                $reqHeading = $isRecentEvent ? 'Event Inquiry' : ($req->category?->name ?? ucfirst($req->type) . ' Request');
+                $isDone = in_array($req->status, ['resolved', 'closed'], true);
+                $allHistoryItems->push([
+                    'kind'        => 'request',
+                    'ref'         => $req->reference_number,
+                    'icon'        => $isRecentEvent ? 'bi-calendar-event' : ($req->type === 'maintenance' ? 'bi-wrench-adjustable' : 'bi-bell'),
+                    'title'       => $reqHeading,
+                    'meta'        => '#' . $req->reference_number . ($req->created_at ? ' · ' . $req->created_at->format('g:i A') : ''),
+                    'sub'         => \Illuminate\Support\Str::limit($req->description, 52),
+                    'status'      => method_exists($req, 'getDisplayStatusAttribute') ? $req->display_status : str_replace('_', ' ', ucfirst($req->status)),
+                    'is_done'     => $isDone,
+                    'is_current'  => $req->reference_number === $refNumber,
+                    'created_at'  => $req->created_at?->timestamp ?? 0,
+                ]);
+            }
+            $allHistoryItems = $allHistoryItems->sortByDesc('created_at')->values();
+            $activeHistoryItems = $allHistoryItems->where('is_done', false)->values();
+            $completedHistoryItems = $allHistoryItems->where('is_done', true)->values();
+        @endphp
+        <div id="trackPanel-history" class="space-y-3.5 {{ $defaultTrackTab === 'history' ? '' : 'hidden' }}">
 
-        {{-- 1. Dining Orders Section --}}
-        @if($recentOrders && $recentOrders->count() > 0)
-        <section class="space-y-2">
-            <div class="mp-section-head">
-                <h2>Dining Orders</h2>
-                <span class="mp-meta">Tap to track</span>
+        @if($allHistoryItems->count() > 0)
+            {{-- Clean Status Filter Pills --}}
+            <div class="flex items-center gap-1.5" role="group" aria-label="Filter orders and requests">
+                <button type="button" onclick="filterTrackHistory('all', this)" class="track-filter-pill is-active">
+                    All <span class="mp-num opacity-75">{{ $allHistoryItems->count() }}</span>
+                </button>
+                <button type="button" onclick="filterTrackHistory('active', this)" class="track-filter-pill">
+                    Active <span class="mp-num opacity-75">{{ $activeHistoryItems->count() }}</span>
+                </button>
+                <button type="button" onclick="filterTrackHistory('completed', this)" class="track-filter-pill">
+                    Completed <span class="mp-num opacity-75">{{ $completedHistoryItems->count() }}</span>
+                </button>
             </div>
-            <div class="space-y-2">
-                @foreach($recentOrders as $ord)
-                @php
-                    $ordDineIn    = method_exists($ord, 'isDineIn') && $ord->isDineIn();
-                    $ordPayDirect = method_exists($ord, 'isPayOnArrival') && $ord->isPayOnArrival();
-                    $hFirstDish   = $ord->orderItems?->first()?->foodItem?->name;
-                    $hQtySum      = $ord->orderItems?->sum('quantity') ?? 0;
-                    $hDishSummary = $hFirstDish
-                        ? $hFirstDish . ($hQtySum > 1 ? ' +' . ($hQtySum - 1) . ' more' : '')
-                        : ($ordDineIn ? 'Times Sq. Dine-In' : 'Room Dining');
-                @endphp
-                <a href="{{ route('guest.track', ['token' => $token, 'ref' => $ord->reference_number]) }}"
-                   class="mp-card block p-3.5 text-xs"
-                   data-recent-ord="{{ $ord->reference_number }}">
-                    <div class="flex items-center justify-between gap-2">
-                        <span class="font-semibold text-[#F6F1E7] flex items-center gap-2 min-w-0">
-                            <i class="bi {{ $ordDineIn ? 'bi-shop' : 'bi-cup-hot' }} text-[color:var(--mp-gold)] shrink-0"></i>
-                            <span class="truncate">{{ $hDishSummary }}</span>
-                        </span>
-                        <span class="recent-status-badge mp-status-pill !py-0.5 !px-2 !text-[10px] shrink-0 {{ $ord->status === 'delivered' ? 'is-done' : '' }}">
-                            {{ ucfirst($ord->status) }}
-                        </span>
-                    </div>
-                    <div class="flex items-center justify-between gap-2 mt-1.5">
-                        <span class="text-xs text-[color:var(--mp-gold-bright)] font-semibold mp-num">
-                            ₱{{ number_format($ord->total_amount, 2) }}
-                            <span class="font-mono text-[10px] text-[#7D8696] font-normal ml-1">#{{ $ord->reference_number }}</span>
-                        </span>
-                        <span class="text-[10.5px] {{ !empty($ord->scheduled_label) ? 'text-sky-300 font-medium' : ($ordPayDirect ? 'text-emerald-300/90' : 'text-[#8C94A4]') }}">
-                            @if(!empty($ord->scheduled_label))
-                                <i class="bi bi-calendar2-check mr-0.5"></i>{{ $ord->scheduled_label }}
-                            @else
-                                {{ $ordPayDirect ? ($ordDineIn ? 'Pay at Cashier' : 'Pay on Delivery') : 'Charge to Room' }}
-                            @endif
-                        </span>
-                    </div>
-                </a>
-                @endforeach
-            </div>
-        </section>
-        @endif
 
-        {{-- 2. Service & Repair Requests Section --}}
-        @if($recentRequests && $recentRequests->count() > 0)
-        <section class="space-y-2">
-            <div class="mp-section-head">
-                <h2>Service &amp; Repair Requests</h2>
-                <span class="mp-meta">Tap to track</span>
-            </div>
-            <div class="space-y-2">
-                @foreach($recentRequests as $req)
-                @php
-                    $isRecentEvent = method_exists($req, 'isEventInquiry') && $req->isEventInquiry();
-                    $reqHeading = $isRecentEvent ? 'Event Inquiry' : ($req->category?->name ?? ucfirst($req->type));
-                @endphp
-                <a href="{{ route('guest.track', ['token' => $token, 'ref' => $req->reference_number]) }}"
-                   class="mp-card block p-3.5 text-xs"
-                   data-recent-req="{{ $req->reference_number }}">
-                    <div class="flex items-center justify-between gap-2">
-                        <span class="font-semibold text-[#F6F1E7] flex items-center gap-2 min-w-0">
-                            <i class="bi {{ $isRecentEvent ? 'bi-calendar-event' : ($req->type === 'maintenance' ? 'bi-wrench-adjustable' : 'bi-bell') }} text-[color:var(--mp-gold)] shrink-0"></i>
-                            <span class="truncate">{{ $reqHeading }}</span>
-                            <span class="font-mono text-[10px] text-[#7D8696] font-normal shrink-0">#{{ $req->reference_number }}</span>
-                        </span>
-                        <span class="recent-status-badge mp-status-pill !py-0.5 !px-2 !text-[10px] shrink-0 {{ in_array($req->status, ['resolved', 'closed']) ? 'is-done' : '' }}">
-                            {{ method_exists($req, 'getDisplayStatusAttribute') ? $req->display_status : str_replace('_', ' ', $req->status) }}
-                        </span>
-                    </div>
-                    <p class="text-xs text-[#98A0AE] truncate mt-1.5">{{ $req->description }}</p>
-                </a>
-                @endforeach
-            </div>
-        </section>
-        @endif
+            {{-- 1. Active Now Group --}}
+            @if($activeHistoryItems->count() > 0)
+            <section id="historyGroupActive" class="space-y-2">
+                <div class="flex items-center justify-between px-0.5">
+                    <h2 class="text-[11px] font-semibold uppercase tracking-wider text-[color:var(--mp-gold-bright)]">Active Now ({{ $activeHistoryItems->count() }})</h2>
+                    <span class="text-[10.5px] text-[#7D8696]">Tap to view</span>
+                </div>
+                <div class="space-y-2">
+                    @foreach($activeHistoryItems as $item)
+                    <a href="{{ route('guest.track', ['token' => $token, 'ref' => $item['ref']]) }}"
+                       class="mp-card block p-3 text-xs {{ $item['is_current'] ? '!border-[color:var(--mp-gold)]' : '' }}"
+                       @if($item['kind'] === 'order') data-recent-ord="{{ $item['ref'] }}" @else data-recent-req="{{ $item['ref'] }}" @endif>
+                        <div class="flex items-center justify-between gap-2">
+                            <div class="flex items-center gap-2.5 min-w-0">
+                                <span class="mp-icon !w-8 !h-8 !text-xs shrink-0"><i class="bi {{ $item['icon'] }}"></i></span>
+                                <div class="min-w-0">
+                                    <div class="font-semibold text-[#F6F1E7] truncate">{{ $item['title'] }}</div>
+                                    <div class="text-[11px] text-[#8C94A4] truncate mp-num">{{ $item['meta'] }}</div>
+                                </div>
+                            </div>
+                            <div class="flex items-center gap-1.5 shrink-0">
+                                <span class="recent-status-badge mp-status-pill !py-0.5 !px-2 !text-[10px]">{{ $item['status'] }}</span>
+                                <i class="bi bi-chevron-right text-[11px] text-[#6E7788]"></i>
+                            </div>
+                        </div>
+                    </a>
+                    @endforeach
+                </div>
+            </section>
+            @endif
 
-        {{-- Empty History State --}}
-        @if((!$recentRequests || $recentRequests->count() === 0) && (!$recentOrders || $recentOrders->count() === 0))
-        <div class="mp-surface p-6 text-center space-y-2.5">
-            <i class="bi bi-inbox text-2xl text-[#6E7788]"></i>
-            <div class="font-serif font-semibold text-sm text-[#F6F1E7]">No History Yet</div>
-            <div class="text-xs text-[#98A0AE]">Your dining orders and service requests for this stay will appear here.</div>
-        </div>
+            {{-- 2. Completed Group --}}
+            @if($completedHistoryItems->count() > 0)
+            <section id="historyGroupCompleted" class="space-y-2">
+                <div class="flex items-center justify-between px-0.5">
+                    <h2 class="text-[11px] font-semibold uppercase tracking-wider text-[#8C94A4]">Completed ({{ $completedHistoryItems->count() }})</h2>
+                    <span class="text-[10.5px] text-[#7D8696]">Past items</span>
+                </div>
+                <div class="space-y-2">
+                    @foreach($completedHistoryItems as $item)
+                    <a href="{{ route('guest.track', ['token' => $token, 'ref' => $item['ref']]) }}"
+                       class="mp-card block p-3 text-xs {{ $item['is_current'] ? '!border-[color:var(--mp-gold)]' : '' }}"
+                       @if($item['kind'] === 'order') data-recent-ord="{{ $item['ref'] }}" @else data-recent-req="{{ $item['ref'] }}" @endif>
+                        <div class="flex items-center justify-between gap-2">
+                            <div class="flex items-center gap-2.5 min-w-0">
+                                <span class="mp-icon !w-8 !h-8 !text-xs shrink-0"><i class="bi {{ $item['icon'] }}"></i></span>
+                                <div class="min-w-0">
+                                    <div class="font-semibold text-[#F6F1E7] truncate">{{ $item['title'] }}</div>
+                                    <div class="text-[11px] text-[#8C94A4] truncate mp-num">{{ $item['meta'] }}</div>
+                                </div>
+                            </div>
+                            <div class="flex items-center gap-1.5 shrink-0">
+                                <span class="recent-status-badge mp-status-pill is-done !py-0.5 !px-2 !text-[10px]">{{ $item['status'] }}</span>
+                                <i class="bi bi-chevron-right text-[11px] text-[#6E7788]"></i>
+                            </div>
+                        </div>
+                    </a>
+                    @endforeach
+                </div>
+            </section>
+            @endif
+        @else
+            <div class="mp-surface p-6 text-center space-y-2.5">
+                <i class="bi bi-inbox text-2xl text-[#6E7788]"></i>
+                <div class="font-serif font-semibold text-sm text-[#F6F1E7]">No Orders or Requests Yet</div>
+                <div class="text-xs text-[#98A0AE]">Your dining orders and service requests for this stay will appear here.</div>
+            </div>
         @endif
 
         {{-- 3. Suite Dining Bill / Folio Summary (Current Stay) --}}
@@ -1036,6 +1064,15 @@ function switchTrackTab(tabName) {
         const thread = document.getElementById('guestChatThread');
         if (thread) requestAnimationFrame(() => { thread.scrollTop = thread.scrollHeight; });
     }
+}
+
+function filterTrackHistory(mode, btn) {
+    document.querySelectorAll('.track-filter-pill').forEach(p => p.classList.remove('is-active'));
+    if (btn) btn.classList.add('is-active');
+    const act = document.getElementById('historyGroupActive');
+    const cmp = document.getElementById('historyGroupCompleted');
+    if (act) act.classList.toggle('hidden', mode === 'completed');
+    if (cmp) cmp.classList.toggle('hidden', mode === 'active');
 }
 
 let lastUpdatedHash = null;
