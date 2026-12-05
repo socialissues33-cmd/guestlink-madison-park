@@ -553,7 +553,6 @@
                 <span class="stage-brand-sub" style="font-size:0.62rem;">GuestLink Staff Portal</span>
             </div>
 
-            <div class="panel-eyebrow">Staff Portal</div>
             <h2 class="panel-title">Welcome back</h2>
             <p class="panel-sub">Sign in to continue.</p>
 
