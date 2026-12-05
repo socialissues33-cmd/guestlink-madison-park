@@ -2438,9 +2438,9 @@ html[data-theme="light"] body #cartBottomSheet,
 html[data-theme="light"] body #aiConciergeDrawer,
 html[data-theme="light"] body .guest-live-toast {
     background: #FFFFFF !important;
-    border-color: #C49B3E !important;
+    border-color: #D8DCE4 !important;
     color: #0F172A !important;
-    box-shadow: 0 -12px 36px rgba(15, 23, 42, 0.14) !important;
+    box-shadow: 0 -14px 40px rgba(15, 23, 42, 0.16) !important;
 }
 html[data-theme="light"] body #aiConciergeDrawer > div:first-child,
 html[data-theme="light"] body #aiConciergeDrawer > div:last-child {
@@ -4006,4 +4006,172 @@ html[data-theme="light"] body .mobile-nav-item.guest-item i {
     html body .floating-chat-dock {
         bottom: calc(74px + env(safe-area-inset-bottom, 0px)) !important;
     }
+}
+
+/* ============================================================================
+ * Clean Compact In-Room Dining Cart Checkout Sheet (Dark & Light, Zero-Overflow)
+ * ============================================================================ */
+.mp-cart-sheet {
+    max-height: min(86dvh, 86vh) !important;
+}
+.mp-cart-form {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    max-height: min(86dvh, 86vh);
+    overflow: hidden;
+}
+.mp-cart-body {
+    min-height: 0;
+}
+.mp-cart-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.65rem;
+}
+.mp-cart-row-label {
+    font-size: 0.72rem;
+    font-weight: 600;
+    color: #98A0AE;
+    min-width: 54px;
+    flex-shrink: 0;
+}
+.mp-seg-group {
+    flex: 1;
+    min-width: 0;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 4px;
+    padding: 3px;
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.07);
+}
+.mp-seg-opt {
+    cursor: pointer;
+    margin: 0;
+    min-width: 0;
+}
+.mp-seg-pill {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.35rem;
+    padding: 0.44rem 0.5rem;
+    border-radius: 9px;
+    font-size: 0.73rem;
+    font-weight: 600;
+    color: #A8A397;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    border: 1px solid transparent;
+    transition: background-color 0.16s ease, color 0.16s ease, border-color 0.16s ease;
+}
+.mp-seg-pill i {
+    font-size: 0.78rem;
+    opacity: 0.85;
+}
+.mp-seg-opt input:checked + .mp-seg-pill {
+    background: rgba(201, 162, 74, 0.16);
+    border-color: rgba(201, 162, 74, 0.55);
+    color: #F6F1E7;
+}
+.mp-seg-opt input:checked + .mp-seg-pill i {
+    color: var(--mp-gold-bright);
+    opacity: 1;
+}
+.mp-sched-day {
+    padding: 0.38rem 0.6rem;
+    border-radius: 9px;
+    text-align: center;
+    font-size: 0.72rem;
+    font-weight: 600;
+    border: 1px solid rgba(255, 255, 255, 0.09);
+    background: rgba(255, 255, 255, 0.025);
+    color: #A8A397;
+    transition: all 0.16s ease;
+}
+label input:checked + .mp-sched-day {
+    border-color: var(--mp-gold);
+    background: rgba(201, 162, 74, 0.16);
+    color: var(--mp-gold-bright);
+}
+.mp-cart-details > summary::-webkit-details-marker {
+    display: none;
+}
+.mp-cart-details[open] .mp-details-chevron {
+    transform: rotate(180deg);
+}
+.mp-cart-footer {
+    background: #0B111D;
+}
+
+/* Light Mode polish for Compact Cart Sheet */
+html[data-theme="light"] body .mp-cart-handle {
+    background: #CBD5E1 !important;
+}
+html[data-theme="light"] body .mp-cart-header,
+html[data-theme="light"] body .mp-cart-footer {
+    background: #FFFFFF !important;
+    border-color: #E2E8F0 !important;
+}
+html[data-theme="light"] body .mp-cart-close {
+    background: #F1F5F9 !important;
+    border-color: #CBD5E1 !important;
+    color: #475569 !important;
+}
+html[data-theme="light"] body .mp-cart-close:hover {
+    background: #E2E8F0 !important;
+    color: #0F172A !important;
+}
+html[data-theme="light"] body .mp-cart-prefs,
+html[data-theme="light"] body .mp-cart-details {
+    background: #F8FAFC !important;
+    border-color: #E2E8F0 !important;
+}
+html[data-theme="light"] body .mp-cart-row-label {
+    color: #475569 !important;
+}
+html[data-theme="light"] body .mp-seg-group {
+    background: #EDF1F6 !important;
+    border-color: #DDE3EC !important;
+}
+html[data-theme="light"] body .mp-seg-pill {
+    color: #475569 !important;
+}
+html[data-theme="light"] body .mp-seg-opt input:checked + .mp-seg-pill {
+    background: #FFFFFF !important;
+    border-color: #C49B3E !important;
+    color: #0F172A !important;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08);
+}
+html[data-theme="light"] body .mp-seg-opt input:checked + .mp-seg-pill i {
+    color: #A67B1E !important;
+}
+html[data-theme="light"] body .mp-sched-day {
+    background: #FFFFFF !important;
+    border-color: #CBD5E1 !important;
+    color: #475569 !important;
+}
+html[data-theme="light"] body label input:checked + .mp-sched-day {
+    background: #FDF7E7 !important;
+    border-color: #C49B3E !important;
+    color: #6B4907 !important;
+}
+html[data-theme="light"] body .mp-cart-details-summary {
+    color: #0F172A !important;
+}
+html[data-theme="light"] body .mp-cart-details .mp-input {
+    background: #FFFFFF !important;
+    border-color: #CBD5E1 !important;
+    box-shadow: none !important;
+}
+html[data-theme="light"] body .cart-drawer-stepper {
+    background: #F1F5F9 !important;
+    border-color: #CBD5E1 !important;
+}
+html[data-theme="light"] body .cart-drawer-stepper button:first-child {
+    background: #FFFFFF !important;
+    color: #334155 !important;
 }

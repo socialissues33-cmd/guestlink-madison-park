@@ -189,126 +189,108 @@
 
     {{-- Slide-up Bottom Sheet Cart Drawer --}}
     <div id="cartDrawerBackdrop"
-         class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm transition-opacity"
+         class="hidden fixed inset-0 z-50 bg-black/70 backdrop-blur-sm transition-opacity"
          onclick="closeCartDrawer()"></div>
 
     <div id="cartBottomSheet" role="dialog" aria-modal="true" aria-label="Dining Cart"
-         class="fixed bottom-0 inset-x-0 z-50 max-w-md mx-auto rounded-t-[24px] bg-[#0B111D] border-t border-[color:var(--mp-line-strong)] shadow-[0_-24px_60px_rgba(0,0,0,0.9)] translate-y-full max-h-[88dvh] flex flex-col overflow-hidden">
+         class="mp-cart-sheet fixed bottom-0 inset-x-0 z-50 max-w-md mx-auto rounded-t-[22px] bg-[#0B111D] border-t border-[color:var(--mp-line-strong)] shadow-[0_-20px_50px_rgba(0,0,0,0.85)] translate-y-full overflow-hidden">
 
-        {{-- Fixed Sheet Header --}}
-        <div class="px-5 pt-3 pb-3 border-b border-[color:var(--mp-hairline)] shrink-0">
-            <div class="w-10 h-1 rounded-full bg-white/15 mx-auto mb-3"></div>
-            <div class="flex items-center justify-between gap-2">
-                <div class="flex items-center gap-3 min-w-0">
-                    <span class="mp-icon !w-9 !h-9 shrink-0"><i id="cartHeaderIcon" class="bi bi-receipt"></i></span>
-                    <div class="min-w-0">
-                        <h2 id="cartHeaderTitle" class="font-serif text-base font-semibold text-[#F6F1E7] leading-tight">Room Delivery Ticket</h2>
-                        <p id="cartHeaderSubtitle" class="text-[11.5px] text-[#98A0AE] mt-0.5 truncate">Room <strong class="text-[color:var(--mp-gold-bright)]">{{ $room->room_number }}</strong> &middot; Pay on delivery (Cash)</p>
-                    </div>
-                </div>
-                <button type="button" onclick="closeCartDrawer()" aria-label="Close cart"
-                        class="w-8 h-8 rounded-full bg-white/[0.05] border border-[color:var(--mp-hairline-md)] text-[#A8A397] hover:text-white flex items-center justify-center cursor-pointer shrink-0">
-                    <i class="bi bi-x-lg text-xs"></i>
-                </button>
-            </div>
-        </div>
-
-        {{-- Food Order Form (Scrollable Middle + Sticky Confirm Footer) --}}
-        <form method="POST" action="{{ route('guest.food.order', $token) }}" id="foodOrderForm" class="flex-1 min-h-0 flex flex-col overflow-hidden">
+        {{-- CSS Grid Shell (Header / Scrollable Body / Pinned Footer) — guarantees footer is NEVER clipped --}}
+        <form method="POST" action="{{ route('guest.food.order', $token) }}" id="foodOrderForm" class="mp-cart-form">
             @csrf
-            <div id="orderItemsInput"></div>
+            <div id="orderItemsInput" class="hidden"></div>
 
-            <div class="flex-1 min-h-0 overflow-y-auto overscroll-contain no-scrollbar px-5 py-3.5 space-y-3.5">
-                {{-- Editable Order Items Summary List --}}
+            {{-- Row 1: Compact Fixed Header --}}
+            <div class="mp-cart-header px-4 pt-2.5 pb-2.5 border-b border-[color:var(--mp-hairline)]">
+                <div class="mp-cart-handle w-9 h-1 rounded-full bg-white/15 mx-auto mb-2.5"></div>
+                <div class="flex items-center justify-between gap-2">
+                    <div class="flex items-center gap-2.5 min-w-0">
+                        <span class="mp-icon !w-8 !h-8 !text-sm shrink-0"><i id="cartHeaderIcon" class="bi bi-receipt"></i></span>
+                        <div class="min-w-0">
+                            <h2 id="cartHeaderTitle" class="font-serif text-[15px] font-semibold text-[#F6F1E7] leading-tight">Room Delivery</h2>
+                            <p id="cartHeaderSubtitle" class="text-[11px] text-[#98A0AE] mt-0.5 truncate">Room <strong class="text-[color:var(--mp-gold-bright)]">{{ $room->room_number }}</strong> &middot; Pay Cash on delivery</p>
+                        </div>
+                    </div>
+                    <button type="button" onclick="closeCartDrawer()" aria-label="Close cart"
+                            class="mp-cart-close w-8 h-8 rounded-full bg-white/[0.06] border border-[color:var(--mp-hairline-md)] text-[#A8A397] hover:text-white flex items-center justify-center cursor-pointer shrink-0 transition">
+                        <i class="bi bi-x-lg text-xs"></i>
+                    </button>
+                </div>
+            </div>
+
+            {{-- Row 2: Clean Scrollable Body --}}
+            <div class="mp-cart-body overflow-y-auto overscroll-contain no-scrollbar px-4 py-3 space-y-3">
+
+                {{-- 1. Order Items --}}
                 <div>
-                    <div class="flex items-center justify-between mb-1.5">
-                        <label class="mp-label !mb-0">Your Items</label>
+                    <div class="flex items-center justify-between mb-1">
+                        <span class="text-[11px] font-semibold uppercase tracking-wider text-[#98A0AE]">Order Items</span>
                         <button type="button" onclick="clearAllCart()"
                                 class="text-[11px] font-medium text-[#8C94A4] hover:text-rose-400 transition-colors cursor-pointer">
                             Clear all
                         </button>
                     </div>
-                    <div id="orderSummary" class="max-h-52 overflow-y-auto no-scrollbar divide-y divide-[color:var(--mp-hairline)]"></div>
+                    <div id="orderSummary" class="divide-y divide-[color:var(--mp-hairline)]"></div>
                 </div>
 
-            {{-- 1. Dining Mode Selector --}}
-            <div>
-                <div class="flex items-center justify-between mb-1.5">
-                    <label class="mp-label !mb-0">How Would You Like to Dine?</label>
-                    <span class="text-[11px] text-[#7D8696]">Choose 1</span>
-                </div>
-                <div class="grid grid-cols-2 gap-2">
-                    <label class="cursor-pointer">
-                        <input type="radio" name="dining_mode" value="room_delivery" class="sr-only peer" checked onchange="syncOrderPreferences()">
-                        <div class="h-full p-2.5 rounded-xl border border-[color:var(--mp-hairline-md)] bg-white/[0.025] peer-checked:border-[color:var(--mp-gold)] peer-checked:bg-[rgba(201,162,74,0.12)] transition">
-                            <div class="flex items-center gap-1.5 text-xs font-semibold text-[#F6F1E7]">
-                                <i class="bi bi-door-open text-[color:var(--mp-gold-bright)]"></i>
-                                <span>Deliver to Room</span>
-                            </div>
-                            <p class="text-[11px] text-[#8C94A4] mt-0.5 leading-snug">Bring tray to Room {{ $room->room_number }}</p>
-                        </div>
-                    </label>
-                    <label class="cursor-pointer">
-                        <input type="radio" name="dining_mode" value="dine_in" class="sr-only peer" onchange="syncOrderPreferences()">
-                        <div class="h-full p-2.5 rounded-xl border border-[color:var(--mp-hairline-md)] bg-white/[0.025] peer-checked:border-[color:var(--mp-gold)] peer-checked:bg-[rgba(201,162,74,0.12)] transition">
-                            <div class="flex items-center gap-1.5 text-xs font-semibold text-[#F6F1E7]">
-                                <i class="bi bi-cup-hot text-[color:var(--mp-gold-bright)]"></i>
-                                <span>Dine-In · Times Sq.</span>
-                            </div>
-                            <p class="text-[11px] text-[#8C94A4] mt-0.5 leading-snug">Pre-order &amp; eat at Ground Floor</p>
-                        </div>
-                    </label>
-                </div>
-            </div>
+                {{-- 2. Grouped Compact Preferences (Service · Timing · Payment) --}}
+                <div class="mp-cart-prefs rounded-2xl border border-[color:var(--mp-hairline-md)] bg-white/[0.025] p-3 space-y-2.5">
 
-            {{-- 1B. Meal Schedule Selector (ASAP vs. Schedule for Breakfast / Lunch / Dinner) --}}
-            <div>
-                <div class="flex items-center justify-between mb-1.5">
-                    <label class="mp-label !mb-0">When Would You Like It?</label>
-                    <span class="text-[11px] text-[#7D8696]">Now or Later</span>
-                </div>
-                <div class="grid grid-cols-2 gap-2">
-                    <label class="cursor-pointer">
-                        <input type="radio" name="schedule_mode" value="asap" class="sr-only peer" checked onchange="syncOrderPreferences()">
-                        <div class="h-full p-2.5 rounded-xl border border-[color:var(--mp-hairline-md)] bg-white/[0.025] peer-checked:border-[color:var(--mp-gold)] peer-checked:bg-[rgba(201,162,74,0.12)] transition">
-                            <div class="flex items-center gap-1.5 text-xs font-semibold text-[#F6F1E7]">
-                                <i class="bi bi-lightning-charge text-[color:var(--mp-gold-bright)]"></i>
-                                <span>Order Now</span>
-                            </div>
-                            <p class="text-[11px] text-[#8C94A4] mt-0.5 leading-snug">Prepare right away (~25m)</p>
+                    {{-- Service Mode --}}
+                    <div class="mp-cart-row">
+                        <span class="mp-cart-row-label">Service</span>
+                        <div class="mp-seg-group" role="radiogroup" aria-label="Dining mode">
+                            <label class="mp-seg-opt">
+                                <input type="radio" name="dining_mode" value="room_delivery" class="sr-only peer" checked onchange="syncOrderPreferences()">
+                                <span class="mp-seg-pill">
+                                    <i class="bi bi-door-open"></i>
+                                    <span>Room {{ $room->room_number }}</span>
+                                </span>
+                            </label>
+                            <label class="mp-seg-opt">
+                                <input type="radio" name="dining_mode" value="dine_in" class="sr-only peer" onchange="syncOrderPreferences()">
+                                <span class="mp-seg-pill">
+                                    <i class="bi bi-cup-hot"></i>
+                                    <span>Dine-In</span>
+                                </span>
+                            </label>
                         </div>
-                    </label>
-                    <label class="cursor-pointer">
-                        <input type="radio" name="schedule_mode" value="scheduled" class="sr-only peer" onchange="syncOrderPreferences()">
-                        <div class="h-full p-2.5 rounded-xl border border-[color:var(--mp-hairline-md)] bg-white/[0.025] peer-checked:border-[color:var(--mp-gold)] peer-checked:bg-[rgba(201,162,74,0.12)] transition">
-                            <div class="flex items-center gap-1.5 text-xs font-semibold text-[#F6F1E7]">
-                                <i class="bi bi-calendar2-check text-[color:var(--mp-gold-bright)]"></i>
-                                <span>Schedule Later</span>
-                            </div>
-                            <p class="text-[11px] text-[#8C94A4] mt-0.5 leading-snug">Plan Lunch, Dinner &amp; more</p>
-                        </div>
-                    </label>
-                </div>
-
-                {{-- Expandable Meal Slot & Time Picker --}}
-                <div id="schedulePickerPanel" class="hidden mt-2.5 p-3 rounded-xl bg-white/[0.025] border border-[color:var(--mp-line)] space-y-2.5">
-                    <div class="grid grid-cols-2 gap-1.5">
-                        <label class="cursor-pointer">
-                            <input type="radio" name="schedule_date" id="schedDateToday" value="today" class="sr-only peer" checked onchange="syncOrderPreferences()">
-                            <div class="py-1.5 px-2.5 rounded-lg text-center text-[11px] font-semibold border border-[color:var(--mp-hairline-md)] bg-white/[0.02] text-[#A8A397] peer-checked:border-[color:var(--mp-gold)] peer-checked:bg-[rgba(201,162,74,0.16)] peer-checked:text-[color:var(--mp-gold-bright)] transition">
-                                Today
-                            </div>
-                        </label>
-                        <label class="cursor-pointer">
-                            <input type="radio" name="schedule_date" id="schedDateTomorrow" value="tomorrow" class="sr-only peer" onchange="syncOrderPreferences()">
-                            <div class="py-1.5 px-2.5 rounded-lg text-center text-[11px] font-semibold border border-[color:var(--mp-hairline-md)] bg-white/[0.02] text-[#A8A397] peer-checked:border-[color:var(--mp-gold)] peer-checked:bg-[rgba(201,162,74,0.16)] peer-checked:text-[color:var(--mp-gold-bright)] transition">
-                                Tomorrow
-                            </div>
-                        </label>
                     </div>
 
-                    <div>
-                        <div class="text-[10.5px] text-[#8C94A4] mb-1.5">Quick meal presets</div>
+                    {{-- Timing --}}
+                    <div class="mp-cart-row">
+                        <span class="mp-cart-row-label">When</span>
+                        <div class="mp-seg-group" role="radiogroup" aria-label="Order timing">
+                            <label class="mp-seg-opt">
+                                <input type="radio" name="schedule_mode" value="asap" class="sr-only peer" checked onchange="syncOrderPreferences()">
+                                <span class="mp-seg-pill">
+                                    <i class="bi bi-lightning-charge"></i>
+                                    <span>Now (~25m)</span>
+                                </span>
+                            </label>
+                            <label class="mp-seg-opt">
+                                <input type="radio" name="schedule_mode" value="scheduled" class="sr-only peer" onchange="syncOrderPreferences()">
+                                <span class="mp-seg-pill">
+                                    <i class="bi bi-calendar2-check"></i>
+                                    <span>Schedule</span>
+                                </span>
+                            </label>
+                        </div>
+                    </div>
+
+                    {{-- Expandable Meal Slot & Time Picker (only shown when Schedule is selected) --}}
+                    <div id="schedulePickerPanel" class="hidden pt-2 border-t border-[color:var(--mp-hairline)] space-y-2">
+                        <div class="grid grid-cols-2 gap-1.5">
+                            <label class="cursor-pointer">
+                                <input type="radio" name="schedule_date" id="schedDateToday" value="today" class="sr-only peer" checked onchange="syncOrderPreferences()">
+                                <div class="mp-sched-day">Today</div>
+                            </label>
+                            <label class="cursor-pointer">
+                                <input type="radio" name="schedule_date" id="schedDateTomorrow" value="tomorrow" class="sr-only peer" onchange="syncOrderPreferences()">
+                                <div class="mp-sched-day">Tomorrow</div>
+                            </label>
+                        </div>
+
                         <div class="grid grid-cols-2 gap-1.5">
                             <button type="button" onclick="pickMealPreset('08:00', this)" class="meal-preset-btn mp-chip justify-center !text-[11px] !py-1.5 !px-2">
                                 <i class="bi bi-sunrise"></i> Breakfast · 8:00 AM
@@ -323,92 +305,103 @@
                                 <i class="bi bi-moon-stars"></i> Dinner · 7:00 PM
                             </button>
                         </div>
-                    </div>
 
-                    <div class="flex items-center justify-between gap-2 pt-0.5">
-                        <label for="scheduleTimeInput" class="text-[11px] text-[#A8A397] font-medium shrink-0">Exact Time (6AM–11PM)</label>
-                        <input type="time" name="schedule_time" id="scheduleTimeInput" value="19:00" min="06:00" max="23:00"
-                               onchange="syncOrderPreferences()"
-                               class="mp-input !w-auto !py-1.5 !px-2.5 !text-xs font-mono">
-                    </div>
-                    <p id="scheduleHelperNote" class="text-[10.5px] text-[color:var(--mp-gold-bright)] leading-snug m-0"></p>
-                </div>
-            </div>
-
-            {{-- 2. Payment Method Selector (Mid-scale hotel default: Pay on Delivery / Cashier) --}}
-            <div>
-                <div class="flex items-center justify-between mb-1.5">
-                    <label class="mp-label !mb-0">Payment Method</label>
-                    <span class="text-[11px] text-[#7D8696]">Cash / Room Bill</span>
-                </div>
-                <div class="grid grid-cols-2 gap-2">
-                    <label class="cursor-pointer">
-                        <input type="radio" name="payment_method" value="pay_on_arrival" class="sr-only peer" checked onchange="syncOrderPreferences()">
-                        <div class="h-full p-2.5 rounded-xl border border-[color:var(--mp-hairline-md)] bg-white/[0.025] peer-checked:border-[color:var(--mp-gold)] peer-checked:bg-[rgba(201,162,74,0.12)] transition">
-                            <div class="flex items-center gap-1.5 text-xs font-semibold text-[#F6F1E7]">
-                                <i class="bi bi-cash-coin text-[color:var(--mp-gold-bright)]"></i>
-                                <span id="payDirectTitle">Pay on Delivery</span>
-                            </div>
-                            <p id="payDirectSub" class="text-[11px] text-[#8C94A4] mt-0.5 leading-snug">Cash to server upon arrival</p>
+                        <div class="flex items-center justify-between gap-2">
+                            <label for="scheduleTimeInput" class="text-[11px] text-[#98A0AE] font-medium shrink-0">Exact Time (6AM–11PM)</label>
+                            <input type="time" name="schedule_time" id="scheduleTimeInput" value="19:00" min="06:00" max="23:00"
+                                   onchange="syncOrderPreferences()"
+                                   class="mp-input !w-auto !py-1 !px-2.5 !text-xs font-mono">
                         </div>
-                    </label>
-                    <label class="cursor-pointer">
-                        <input type="radio" name="payment_method" value="charge_to_room" class="sr-only peer" onchange="syncOrderPreferences()">
-                        <div class="h-full p-2.5 rounded-xl border border-[color:var(--mp-hairline-md)] bg-white/[0.025] peer-checked:border-[color:var(--mp-gold)] peer-checked:bg-[rgba(201,162,74,0.12)] transition">
-                            <div class="flex items-center gap-1.5 text-xs font-semibold text-[#F6F1E7]">
-                                <i class="bi bi-receipt-cutoff text-[color:var(--mp-gold-bright)]"></i>
-                                <span>Charge to Room</span>
-                            </div>
-                            <p class="text-[11px] text-[#8C94A4] mt-0.5 leading-snug">Settle at FO check-out (+10% SC)</p>
-                        </div>
-                    </label>
-                </div>
-            </div>
-
-            <div>
-                <label class="mp-label">Guest Name (Optional)</label>
-                <input type="text" name="guest_name" placeholder="e.g. Pedro Santos" class="mp-input !py-2.5 !text-xs">
-            </div>
-
-            <div>
-                <div class="flex items-center justify-between mb-1.5">
-                    <label class="mp-label !mb-0">Kitchen Notes</label>
-                    <span class="text-[11px] text-[#7D8696]">Tap to add</span>
-                </div>
-                <div class="flex flex-wrap gap-1.5 mb-2.5">
-                    <button type="button" class="instruction-chip mp-chip !text-[11px] !py-1 !px-2.5" data-text="Extra spicy please.">
-                        <i class="bi bi-fire"></i> Extra Spicy
-                    </button>
-                    <button type="button" class="instruction-chip mp-chip !text-[11px] !py-1 !px-2.5" data-text="No onions or garlic please.">
-                        <i class="bi bi-slash-circle"></i> No Onions
-                    </button>
-                    <button type="button" class="instruction-chip mp-chip !text-[11px] !py-1 !px-2.5" data-text="Include extra steamed rice.">
-                        <i class="bi bi-plus-circle"></i> Extra Rice
-                    </button>
-                    <button type="button" class="instruction-chip mp-chip !text-[11px] !py-1 !px-2.5" data-text="Provide extra sauce and gravy.">
-                        <i class="bi bi-droplet"></i> Extra Gravy
-                    </button>
-                    <button type="button" class="instruction-chip mp-chip !text-[11px] !py-1 !px-2.5" data-text="Please bring extra cutlery & napkins.">
-                        <i class="bi bi-cup-straw"></i> Extra Cutlery
-                    </button>
-                    <button type="button" class="instruction-chip mp-chip !text-[11px] !py-1 !px-2.5" data-text="Deliver as soon as prepared.">
-                        <i class="bi bi-lightning-charge"></i> Priority
-                    </button>
-                </div>
-                <textarea name="notes" id="orderNotes" rows="2"
-                          placeholder="Dietary preferences, allergies, or cutlery requests..."
-                          class="mp-input !py-2.5 !text-xs resize-none"></textarea>
-            </div>
-            </div>
-
-            {{-- Sticky Bottom Total & Confirm Action (Always Visible on Mobile & PC) --}}
-            <div class="px-5 pt-3 pb-[max(0.95rem,env(safe-area-inset-bottom))] border-t border-[color:var(--mp-hairline-md)] shadow-[0_-10px_24px_rgba(0,0,0,0.28)] space-y-2.5 shrink-0">
-                <div class="flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-[rgba(201,162,74,0.08)] border border-[color:var(--mp-line)]">
-                    <div class="min-w-0 pr-2">
-                        <span id="cartTotalLabel" class="block text-[10.5px] uppercase tracking-wider text-[#A8A397] font-semibold">Amount to Pay</span>
-                        <span id="cartTotalSub" class="text-[11px] text-[#8C94A4] block truncate">Pay Cash upon room delivery</span>
+                        <p id="scheduleHelperNote" class="text-[10.5px] text-[color:var(--mp-gold-bright)] leading-snug m-0"></p>
                     </div>
-                    <span class="text-lg font-serif font-semibold text-[color:var(--mp-gold-bright)] mp-num shrink-0">
+
+                    {{-- Payment Method --}}
+                    <div class="mp-cart-row pt-0.5">
+                        <span class="mp-cart-row-label">Payment</span>
+                        <div class="mp-seg-group" role="radiogroup" aria-label="Payment method">
+                            <label class="mp-seg-opt">
+                                <input type="radio" name="payment_method" value="pay_on_arrival" class="sr-only peer" checked onchange="syncOrderPreferences()">
+                                <span class="mp-seg-pill">
+                                    <i class="bi bi-cash-coin"></i>
+                                    <span id="payDirectTitle">Pay Cash</span>
+                                </span>
+                            </label>
+                            <label class="mp-seg-opt">
+                                <input type="radio" name="payment_method" value="charge_to_room" class="sr-only peer" onchange="syncOrderPreferences()">
+                                <span class="mp-seg-pill">
+                                    <i class="bi bi-receipt-cutoff"></i>
+                                    <span>Room Bill (+10%)</span>
+                                </span>
+                            </label>
+                        </div>
+                    </div>
+                </div>
+
+                {{-- 3. Collapsible Guest Name & Kitchen Notes (keeps checkout clean & compact) --}}
+                <details id="cartOptionalDetails" class="mp-cart-details rounded-2xl border border-[color:var(--mp-hairline-md)] bg-white/[0.02]">
+                    <summary class="mp-cart-details-summary flex items-center justify-between gap-2 px-3 py-2.5 cursor-pointer select-none list-none">
+                        <span class="flex items-center gap-2 text-xs font-medium text-[#E7E2D7] min-w-0">
+                            <i class="bi bi-pencil-square text-[color:var(--mp-gold-bright)]"></i>
+                            <span class="truncate">Add guest name or kitchen notes</span>
+                            <span id="optionalNotesBadge" class="hidden text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-[rgba(201,162,74,0.18)] text-[color:var(--mp-gold-bright)]">Added</span>
+                        </span>
+                        <span class="flex items-center gap-1.5 shrink-0 text-[11px] text-[#8C94A4]">
+                            <span>Optional</span>
+                            <i class="bi bi-chevron-down mp-details-chevron text-[10px] transition-transform"></i>
+                        </span>
+                    </summary>
+
+                    <div class="px-3 pb-3 pt-1 space-y-2.5 border-t border-[color:var(--mp-hairline)]">
+                        <div>
+                            <label for="guestNameInput" class="block text-[11px] font-medium text-[#98A0AE] mb-1">Guest Name</label>
+                            <input type="text" id="guestNameInput" name="guest_name" placeholder="e.g. Pedro Santos"
+                                   oninput="syncOptionalBadge()"
+                                   class="mp-input !py-2 !text-xs">
+                        </div>
+
+                        <div>
+                            <div class="flex items-center justify-between mb-1.5">
+                                <label for="orderNotes" class="text-[11px] font-medium text-[#98A0AE]">Kitchen Notes</label>
+                                <span class="text-[10.5px] text-[#7D8696]">Tap to add</span>
+                            </div>
+                            <div class="flex flex-wrap gap-1.5 mb-2">
+                                <button type="button" class="instruction-chip mp-chip !text-[11px] !py-1 !px-2.5" data-text="Extra spicy please.">
+                                    <i class="bi bi-fire"></i> Extra Spicy
+                                </button>
+                                <button type="button" class="instruction-chip mp-chip !text-[11px] !py-1 !px-2.5" data-text="No onions or garlic please.">
+                                    <i class="bi bi-slash-circle"></i> No Onions
+                                </button>
+                                <button type="button" class="instruction-chip mp-chip !text-[11px] !py-1 !px-2.5" data-text="Include extra steamed rice.">
+                                    <i class="bi bi-plus-circle"></i> Extra Rice
+                                </button>
+                                <button type="button" class="instruction-chip mp-chip !text-[11px] !py-1 !px-2.5" data-text="Provide extra sauce and gravy.">
+                                    <i class="bi bi-droplet"></i> Extra Gravy
+                                </button>
+                                <button type="button" class="instruction-chip mp-chip !text-[11px] !py-1 !px-2.5" data-text="Please bring extra cutlery & napkins.">
+                                    <i class="bi bi-cup-straw"></i> Extra Cutlery
+                                </button>
+                                <button type="button" class="instruction-chip mp-chip !text-[11px] !py-1 !px-2.5" data-text="Deliver as soon as prepared.">
+                                    <i class="bi bi-lightning-charge"></i> Priority
+                                </button>
+                            </div>
+                            <textarea name="notes" id="orderNotes" rows="2"
+                                      oninput="syncOptionalBadge()"
+                                      placeholder="Allergies, spice level, or cutlery requests..."
+                                      class="mp-input !py-2 !text-xs resize-none"></textarea>
+                        </div>
+                    </div>
+                </details>
+
+            </div>
+
+            {{-- Row 3: Pinned Checkout Footer (Always 100% Visible) --}}
+            <div class="mp-cart-footer px-4 pt-2.5 pb-[max(0.85rem,env(safe-area-inset-bottom))] border-t border-[color:var(--mp-hairline-md)] space-y-2.5">
+                <div class="flex items-center justify-between gap-3">
+                    <div class="min-w-0">
+                        <span id="cartTotalLabel" class="block text-[11px] font-semibold uppercase tracking-wider text-[#98A0AE]">Total</span>
+                        <span id="cartTotalSub" class="text-[11.5px] text-[#8C94A4] block truncate">Pay Cash upon arrival at Room {{ $room->room_number }}</span>
+                    </div>
+                    <span class="text-xl font-serif font-semibold text-[color:var(--mp-gold-bright)] mp-num shrink-0">
                         ₱<span id="finalTotal">0.00</span>
                     </span>
                 </div>
@@ -729,8 +722,18 @@ document.querySelectorAll('.instruction-chip').forEach(chip => {
             notes.value = notes.value.trim() + ' ' + text;
         }
         this.classList.toggle('is-active');
+        syncOptionalBadge();
     });
 });
+
+function syncOptionalBadge() {
+    const nameEl = document.getElementById('guestNameInput');
+    const notesEl = document.getElementById('orderNotes');
+    const badge = document.getElementById('optionalNotesBadge');
+    if (!badge) return;
+    const hasVal = (nameEl && nameEl.value.trim().length > 0) || (notesEl && notesEl.value.trim().length > 0);
+    badge.classList.toggle('hidden', !hasVal);
+}
 
 function formatTime12h(hhmm) {
     if (!hhmm || !hhmm.includes(':')) return '';
@@ -805,7 +808,7 @@ function syncOrderPreferences() {
     const isDineIn = mode === 'dine_in';
     const isDirect = pay === 'pay_on_arrival';
 
-    if (payDirectTitle) payDirectTitle.textContent = isDineIn ? 'Pay at Cashier' : 'Pay on Delivery';
+    if (payDirectTitle) payDirectTitle.textContent = isDineIn ? 'Pay at Cashier' : 'Pay Cash';
     if (payDirectSub) {
         payDirectSub.textContent = isDineIn
             ? 'Pay Cash at Times Square Cashier'
@@ -816,19 +819,19 @@ function syncOrderPreferences() {
         headerIcon.className = isDineIn ? 'bi bi-cup-hot' : 'bi bi-receipt';
     }
     if (headerTitle) {
-        headerTitle.textContent = isDineIn ? 'Times Square Pre-Order' : 'Room Delivery Ticket';
+        headerTitle.textContent = isDineIn ? 'Times Square Dine-In' : 'Room Delivery';
     }
     if (headerSub) {
         const payTag = isDirect
-            ? (isDineIn ? 'Pay Cash at Times Square Cashier' : 'Pay on delivery (Cash)')
-            : 'Charged to Room Folio';
+            ? (isDineIn ? 'Pay Cash at Cashier' : 'Cash on delivery')
+            : 'Room Bill (+10% SC)';
         headerSub.innerHTML = isDineIn
-            ? `Ground Floor Restaurant &middot; <strong class="text-[color:var(--mp-gold-bright)]">Room ${escapeHtml(roomNum)}</strong> &middot; ${payTag}`
+            ? `Ground Floor &middot; <strong class="text-[color:var(--mp-gold-bright)]">Room ${escapeHtml(roomNum)}</strong> &middot; ${payTag}`
             : `Room <strong class="text-[color:var(--mp-gold-bright)]">${escapeHtml(roomNum)}</strong> &middot; ${payTag}`;
     }
 
     if (totalLabel) {
-        totalLabel.textContent = isDirect ? 'Amount to Pay' : 'Charge to Room Folio';
+        totalLabel.textContent = isDirect ? 'Total' : 'Room Folio Total';
     }
     if (totalSub) {
         if (isDirect) {
@@ -836,7 +839,7 @@ function syncOrderPreferences() {
                 ? 'Pay Cash at Times Square Cashier'
                 : `Pay Cash upon arrival at Room ${roomNum}`;
         } else {
-            totalSub.textContent = `Room ${roomNum} Account Folio (+10% SC at FO Check-Out)`;
+            totalSub.textContent = `Room ${roomNum} Folio (+10% SC at check-out)`;
         }
     }
     if (submitText) {
