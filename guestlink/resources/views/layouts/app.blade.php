@@ -1097,10 +1097,6 @@
         @if($isAdmin)
         <div class="nav-section">
             <div class="nav-label">Hotel Administration</div>
-            <a href="{{ route('admin.dashboard') }}" class="nav-item {{ request()->routeIs('admin.dashboard') ? 'active' : '' }}">
-                <i class="bi bi-shield-check"></i>
-                <span>Admin Overview</span>
-            </a>
             <a href="{{ route('admin.rooms') }}" class="nav-item {{ request()->routeIs('admin.rooms*') ? 'active' : '' }}">
                 <i class="bi bi-qr-code-scan"></i>
                 <span>Rooms & QR Codes</span>
@@ -1312,6 +1308,15 @@
                             </div>
                         </div>
                         @endif
+                        @if($isAdmin)
+                        <a href="{{ route('admin.dashboard') }}" class="dropdown-item d-flex align-items-center justify-content-between rounded-2 px-2 py-2 mt-1.5 text-decoration-none" style="font-size:0.78rem; font-weight:600;">
+                            <span class="d-inline-flex align-items-center gap-2">
+                                <i class="bi bi-sliders text-gold"></i>
+                                <span>Hotel Settings &amp; Backup</span>
+                            </span>
+                            <i class="bi bi-chevron-right" style="font-size:0.68rem; opacity:0.7;"></i>
+                        </a>
+                        @endif
                     </li>
 
                     <li class="pt-1">
@@ -1347,7 +1352,7 @@
 
     <!-- Mobile Bottom Navigation Bar (Phone Only) -->
     <nav class="mobile-bottom-nav d-md-none">
-        <a href="{{ $isAdmin ? route('admin.dashboard') : route('dashboard') }}" class="mobile-nav-item {{ request()->routeIs('dashboard') || request()->routeIs('admin.dashboard') ? 'active' : '' }}">
+        <a href="{{ route('dashboard') }}" class="mobile-nav-item {{ request()->routeIs('dashboard') ? 'active' : '' }}">
             <i class="bi bi-speedometer2"></i>
             <span>Dashboard</span>
         </a>
