@@ -554,9 +554,9 @@
             </div>
             @endif
             @if($errors->any())
-            <div class="alert-error">
-                <i class="bi bi-exclamation-circle" style="color:#FB7185;flex-shrink:0;margin-top:2px;"></i>
-                <span>{{ $errors->first() }}</span>
+            <div class="alert-error" id="loginErrorAlert">
+                <i class="bi {{ session('lockout_seconds') ? 'bi-shield-lock-fill' : 'bi-exclamation-circle' }}" style="color:#FB7185;flex-shrink:0;margin-top:2px;"></i>
+                <span id="loginErrorText">{{ $errors->first() }}</span>
             </div>
             @endif
 
@@ -601,6 +601,34 @@
 
 <script>
 let isSubmitting = false;
+let lockoutRemaining = {{ (int) session('lockout_seconds', 0) }};
+
+if (lockoutRemaining > 0) {
+    const submitBtn = document.getElementById('submitBtn');
+    const errText   = document.getElementById('loginErrorText');
+    const tickLockout = () => {
+        if (lockoutRemaining > 0) {
+            if (submitBtn) {
+                submitBtn.disabled = true;
+                submitBtn.innerHTML = `<i class="bi bi-lock-fill"></i><span>Locked (${lockoutRemaining}s)</span>`;
+            }
+            if (errText) {
+                errText.textContent = `Too many failed login attempts (5/5). Please wait ${lockoutRemaining} seconds before trying again.`;
+            }
+            lockoutRemaining--;
+            setTimeout(tickLockout, 1000);
+        } else {
+            if (submitBtn) {
+                submitBtn.disabled = false;
+                submitBtn.innerHTML = '<span>Sign In</span><i class="bi bi-arrow-right"></i>';
+            }
+            if (errText) {
+                errText.textContent = 'Lockout ended. You may try signing in again.';
+            }
+        }
+    };
+    tickLockout();
+}
 
 function togglePw() {
     const inp = document.getElementById('passwordInput');
