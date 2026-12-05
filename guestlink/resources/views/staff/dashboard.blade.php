@@ -98,36 +98,28 @@
 @endpush
 
 @section('content')
-{{-- Quick Action Toolbar --}}
+{{-- Clean Top Filter Bar --}}
 <div class="d-flex align-items-center justify-content-between mb-3 flex-wrap gap-2">
-    <div>
-        <div class="d-flex align-items-center gap-2 flex-wrap">
-            <h2 style="font-family:'Playfair Display',serif; font-size:1.35rem; color:#fff; margin:0;">
-                Madison Park Operations
-            </h2>
-            <span class="badge" style="background:rgba(201,168,76,0.12); border:1px solid rgba(201,168,76,0.3); color:#E8D08D; font-size:0.72rem; padding:0.25rem 0.65rem; border-radius:12px;">
-                <i class="bi bi-clock-history me-1"></i> 24h Operations
-            </span>
-        </div>
-        <span style="font-size:0.75rem; color:var(--muted);">Rolling 24-hour operational window &bull; Full historical archive in Requests</span>
-    </div>
+    <span style="font-size:0.82rem; color:var(--muted); font-weight:500;">
+        Live 24-hour queue &middot; <a href="{{ route('requests.index') }}" class="text-decoration-none" style="color:var(--gold);">View all requests &rarr;</a>
+    </span>
     <div class="filter-segmented d-inline-flex p-1 flex-wrap">
         <a href="{{ route('dashboard', ['filter' => 'all']) }}" class="filter-segment-btn {{ $filter === 'all' && !request('search') && !request('type') && !request('status') && !request('priority') ? 'active' : '' }}">
-            <i class="bi bi-grid-fill me-1"></i> All 24h (<span id="btnTotal24hCount">{{ $stats['total_requests_24h'] }}</span>)
+            All (<span id="btnTotal24hCount">{{ $stats['total_requests_24h'] }}</span>)
         </a>
         <a href="{{ route('dashboard', ['filter' => 'urgent']) }}" class="filter-segment-btn {{ $filter === 'urgent' ? 'active' : '' }}">
-            <i class="bi bi-exclamation-circle text-danger me-1"></i> Urgent (<span id="btnUrgentCount">{{ $stats['urgent_requests'] }}</span>)
+            Urgent (<span id="btnUrgentCount">{{ $stats['urgent_requests'] }}</span>)
         </a>
         <a href="{{ route('food.orders', ['status' => 'pending']) }}" class="filter-segment-btn">
-            <i class="bi bi-cup-hot text-gold me-1"></i> Kitchen (<span id="btnKitchenQueueCount">{{ $stats['pending_orders'] }}</span>)
+            Kitchen (<span id="btnKitchenQueueCount">{{ $stats['pending_orders'] }}</span>)
         </a>
     </div>
 </div>
 
-{{-- KPI Stats Grid (All 6 cards are clickable and update live) --}}
+{{-- Clean 4-Card Operational KPI Row --}}
 <div class="row g-3 mb-4">
     {{-- Card 1: Pending --}}
-    <div class="col-6 col-sm-4 col-lg-4 col-xl-2">
+    <div class="col-6 col-lg-3">
         <a href="{{ route('dashboard', ['filter' => 'pending']) }}" class="stat-card-clickable {{ $filter === 'pending' ? 'active-filter' : '' }}">
             <div class="stat-card">
                 <div class="d-flex justify-content-between align-items-start">
@@ -135,13 +127,13 @@
                     <i class="bi bi-hourglass-split stat-icon"></i>
                 </div>
                 <div class="stat-value" id="kpiPendingCount">{{ $stats['pending_requests'] }}</div>
-                <div style="font-size:0.7rem; color:var(--muted);">Awaiting action</div>
+                <div style="font-size:0.72rem; color:var(--muted);">Awaiting action</div>
             </div>
         </a>
     </div>
 
     {{-- Card 2: In Progress --}}
-    <div class="col-6 col-sm-4 col-lg-4 col-xl-2">
+    <div class="col-6 col-lg-3">
         <a href="{{ route('dashboard', ['filter' => 'in_progress']) }}" class="stat-card-clickable {{ $filter === 'in_progress' ? 'active-filter' : '' }}">
             <div class="stat-card">
                 <div class="d-flex justify-content-between align-items-start">
@@ -149,63 +141,35 @@
                     <i class="bi bi-arrow-repeat stat-icon"></i>
                 </div>
                 <div class="stat-value" id="kpiInProgressCount">{{ $stats['in_progress_requests'] }}</div>
-                <div style="font-size:0.7rem; color:var(--muted);">Being handled</div>
+                <div style="font-size:0.72rem; color:var(--muted);">Being handled &middot; <span id="kpiResolvedTodayCount">{{ $stats['resolved_today'] }}</span> resolved</div>
             </div>
         </a>
     </div>
 
-    {{-- Card 3: Resolved Today --}}
-    <div class="col-6 col-sm-4 col-lg-4 col-xl-2">
-        <a href="{{ route('dashboard', ['filter' => 'resolved']) }}" class="stat-card-clickable {{ $filter === 'resolved' ? 'active-filter' : '' }}">
-            <div class="stat-card">
+    {{-- Card 3: Urgent --}}
+    <div class="col-6 col-lg-3">
+        <a href="{{ route('dashboard', ['filter' => 'urgent']) }}" class="stat-card-clickable {{ $filter === 'urgent' ? 'active-filter' : '' }}">
+            <div class="stat-card" @if($stats['urgent_requests'] > 0) style="border-color: rgba(244,63,94,0.38);" @endif>
                 <div class="d-flex justify-content-between align-items-start">
-                    <span class="stat-label">Resolved Today</span>
-                    <i class="bi bi-check2-circle stat-icon"></i>
+                    <span class="stat-label" @if($stats['urgent_requests'] > 0) style="color:#fda4af;" @endif>Urgent</span>
+                    <i class="bi bi-exclamation-octagon stat-icon" @if($stats['urgent_requests'] > 0) style="color:#fda4af;" @endif></i>
                 </div>
-                <div class="stat-value" id="kpiResolvedTodayCount">{{ $stats['resolved_today'] }}</div>
-                <div style="font-size:0.7rem; color:var(--muted);">Completed</div>
+                <div class="stat-value" @if($stats['urgent_requests'] > 0) style="color:#fda4af;" @endif id="kpiUrgentCount">{{ $stats['urgent_requests'] }}</div>
+                <div style="font-size:0.72rem; color:var(--muted);">{{ $stats['urgent_requests'] > 0 ? 'Immediate action' : 'No urgent backlog' }}</div>
             </div>
         </a>
     </div>
 
-    {{-- Card 4: Active Orders --}}
-    <div class="col-6 col-sm-4 col-lg-4 col-xl-2">
+    {{-- Card 4: Active Dining Orders --}}
+    <div class="col-6 col-lg-3">
         <a href="{{ route('food.orders', ['status' => 'pending']) }}" class="stat-card-clickable" title="View Times Square Kitchen Queue">
             <div class="stat-card">
                 <div class="d-flex justify-content-between align-items-start">
-                    <span class="stat-label">Active Orders</span>
+                    <span class="stat-label">Kitchen Queue</span>
                     <i class="bi bi-cup-hot stat-icon"></i>
                 </div>
                 <div class="stat-value" id="kpiActiveOrdersCount">{{ $stats['pending_orders'] }}</div>
-                <div style="font-size:0.7rem; color:var(--gold);">Kitchen queue &rarr;</div>
-            </div>
-        </a>
-    </div>
-
-    {{-- Card 5: Urgent --}}
-    <div class="col-6 col-sm-4 col-lg-4 col-xl-2">
-        <a href="{{ route('dashboard', ['filter' => 'urgent']) }}" class="stat-card-clickable {{ $filter === 'urgent' ? 'active-filter' : '' }}">
-            <div class="stat-card" style="border-color: rgba(244,63,94,0.32);">
-                <div class="d-flex justify-content-between align-items-start">
-                    <span class="stat-label" style="color:#fda4af;">Urgent</span>
-                    <i class="bi bi-exclamation-octagon" style="color:#fda4af; font-size:1.05rem;"></i>
-                </div>
-                <div class="stat-value" style="color:#fda4af;" id="kpiUrgentCount">{{ $stats['urgent_requests'] }}</div>
-                <div style="font-size:0.7rem; color:#fda4af; opacity:0.85;">Immediate action</div>
-            </div>
-        </a>
-    </div>
-
-    {{-- Card 6: AI Triaged --}}
-    <div class="col-6 col-sm-4 col-lg-4 col-xl-2">
-        <a href="{{ route('dashboard', ['filter' => 'ai']) }}" class="stat-card-clickable {{ $filter === 'ai' ? 'active-filter' : '' }}">
-            <div class="stat-card">
-                <div class="d-flex justify-content-between align-items-start">
-                    <span class="stat-label">AI Triaged</span>
-                    <i class="bi bi-stars stat-icon"></i>
-                </div>
-                <div class="stat-value" id="kpiAiTriagedCount">{{ $stats['ai_triaged'] }}</div>
-                <div style="font-size:0.7rem; color:var(--muted);">Gemini AI routed</div>
+                <div style="font-size:0.72rem; color:var(--gold);">Active dining orders &rarr;</div>
             </div>
         </a>
     </div>
@@ -309,82 +273,67 @@
     {{-- Recent Requests Table with Filter Controls --}}
     <div class="{{ $canSeeKitchenOnDash ? 'col-xl-8' : 'col-12' }} col-12">
         <div class="table-card">
+            @php
+                $hasActiveDashFilters = $filter !== 'all' || request('search') || request('type') || request('status') || request('priority');
+                $filterTitles = [
+                    'all'         => 'Recent Requests',
+                    'urgent'      => 'Urgent Requests',
+                    'pending'     => 'Pending Requests',
+                    'in_progress' => 'In Progress',
+                    'resolved'    => 'Resolved Today',
+                    'ai'          => 'AI Triaged Requests',
+                ];
+            @endphp
             <div class="d-flex align-items-center justify-content-between p-3 border-bottom flex-wrap gap-2" style="border-color:rgba(201,168,76,0.18) !important;">
-                <div class="d-flex align-items-center gap-2 flex-wrap">
-                    <i class="bi bi-activity text-gold" style="font-size:1.1rem;"></i>
-                    <div>
-                        <span style="font-weight:700; font-size:0.95rem; color:#fff;">
-                            @php
-                                $filterTitles = [
-                                    'all'         => 'Live Service & Maintenance Stream',
-                                    'urgent'      => 'Urgent Priority Queue',
-                                    'pending'     => 'Pending Triage Queue',
-                                    'in_progress' => 'Currently In Progress',
-                                    'resolved'    => 'Resolved Today',
-                                    'ai'          => 'AI Triaged Requests',
-                                ];
-                            @endphp
-                            {{ $filterTitles[$filter] ?? 'Live Requests Stream' }}
-                        </span>
-                        <span class="badge ms-1" style="background:rgba(201,168,76,0.12); color:#E8D08D; font-size:0.68rem; border:1px solid rgba(201,168,76,0.3);">
-                            24h Operations
-                        </span>
-                        <span class="badge badge-status-resolved ms-1">
-                            <i class="bi bi-broadcast me-1"></i> Live Stream
-                        </span>
-                        @if($filter !== 'all')
-                        <span class="badge badge-status-dept ms-1">Filtered</span>
-                        @endif
-                    </div>
+                <div class="d-flex align-items-center gap-2">
+                    <i class="bi bi-inbox text-gold" style="font-size:1.05rem;"></i>
+                    <span style="font-weight:700; font-size:0.95rem; color:#fff;">
+                        {{ $filterTitles[$filter] ?? 'Recent Requests' }}
+                    </span>
                 </div>
                 <div class="d-flex gap-2 align-items-center flex-wrap">
-                    <button type="button" id="dashboardManualRefreshBtn" class="btn-ghost px-2 py-1 text-decoration-none d-inline-flex align-items-center gap-1" onclick="manualRefreshStream(this)" style="font-size:0.75rem; border-radius:8px;" title="Instantly sync live stream">
-                        <i class="bi bi-arrow-clockwise"></i>
-                        <span>Sync Now</span>
-                    </button>
-                    @if($filter !== 'all' || request('search') || request('type') || request('status') || request('priority'))
+                    @if($hasActiveDashFilters)
                     <a href="{{ route('dashboard', ['filter' => 'all']) }}" class="btn-ghost px-2 py-1 text-decoration-none d-inline-flex align-items-center gap-1" style="font-size:0.72rem;">
-                        <i class="bi bi-x-lg"></i><span>Clear Filters</span>
+                        <i class="bi bi-x-lg"></i><span>Clear</span>
                     </a>
                     @endif
-                    <a href="{{ route('requests.index') }}" class="btn-ghost px-2 py-1 text-decoration-none" style="font-size:0.75rem;">
-                        Monthly Archive (Full Table) &rarr;
+                    <a href="{{ route('requests.index') }}" class="btn-ghost px-2.5 py-1 text-decoration-none" style="font-size:0.75rem;">
+                        All Requests &rarr;
                     </a>
                 </div>
             </div>
 
-            {{-- Live Stream Search & Filters Bar --}}
+            {{-- Streamlined Search & Filter Bar --}}
             <div class="p-3 border-bottom" style="background:rgba(15,27,45,0.7); border-color:rgba(201,168,76,0.18) !important;">
                 <form method="GET" action="{{ route('dashboard') }}" id="dashboardStreamFilterForm">
                     @if(request('filter') && request('filter') !== 'all')
                     <input type="hidden" name="filter" value="{{ request('filter') }}">
                     @endif
-                    <div class="row g-2 align-items-end">
+                    <div class="row g-2 align-items-center">
                         <div class="col-12 col-md-6 col-xxl-4">
-                            <label class="form-label" style="font-size:0.75rem; color:#8899AA; text-transform:uppercase; font-weight:600; letter-spacing:0.5px;">Live Search</label>
                             <div class="search-control-wrap">
                                 <i class="bi bi-search"></i>
                                 <input type="text"
                                        id="dashboardStreamSearch"
                                        name="search"
                                        class="form-control"
-                                       placeholder="Ref #, room, keyword..."
+                                       placeholder="Search ref #, room, or keyword..."
+                                       aria-label="Search requests"
                                        value="{{ request('search') }}"
                                        oninput="liveFilterDashboardStream()"
-                                       autocomplete="off">
+                                       autocomplete="off"
+                                       style="height:38px;">
                             </div>
                         </div>
                         <div class="col-6 col-md-3 col-xxl-2">
-                            <label class="form-label" style="font-size:0.72rem; color:#8899AA; font-weight:600;">Type</label>
-                            <select id="dashboardStreamType" name="type" class="form-select" onchange="liveFilterDashboardStream()" style="height:40px; font-size:0.82rem;">
+                            <select id="dashboardStreamType" name="type" aria-label="Filter by type" class="form-select" onchange="liveFilterDashboardStream()" style="height:38px; font-size:0.82rem;">
                                 <option value="">All Types</option>
                                 <option value="service" {{ request('type') === 'service' ? 'selected' : '' }}>Service</option>
                                 <option value="maintenance" {{ request('type') === 'maintenance' ? 'selected' : '' }}>Maintenance</option>
                             </select>
                         </div>
                         <div class="col-6 col-md-3 col-xxl-2">
-                            <label class="form-label" style="font-size:0.72rem; color:#8899AA; font-weight:600;">Status</label>
-                            <select id="dashboardStreamStatus" name="status" class="form-select" onchange="liveFilterDashboardStream()" style="height:40px; font-size:0.82rem;">
+                            <select id="dashboardStreamStatus" name="status" aria-label="Filter by status" class="form-select" onchange="liveFilterDashboardStream()" style="height:38px; font-size:0.82rem;">
                                 <option value="">All Statuses</option>
                                 @foreach(['pending','assigned','in_progress','resolved','closed'] as $s)
                                 <option value="{{ $s }}" {{ request('status') === $s ? 'selected' : '' }}>{{ ucwords(str_replace('_',' ',$s)) }}</option>
@@ -392,8 +341,7 @@
                             </select>
                         </div>
                         <div class="col-12 col-md-6 col-xxl-2">
-                            <label class="form-label" style="font-size:0.72rem; color:#8899AA; font-weight:600;">Priority</label>
-                            <select id="dashboardStreamPriority" name="priority" class="form-select" onchange="liveFilterDashboardStream()" style="height:40px; font-size:0.82rem;">
+                            <select id="dashboardStreamPriority" name="priority" aria-label="Filter by priority" class="form-select" onchange="liveFilterDashboardStream()" style="height:38px; font-size:0.82rem;">
                                 <option value="">All Priorities</option>
                                 @foreach(['Low','Medium','High','Urgent'] as $p)
                                 <option value="{{ $p }}" {{ request('priority') === $p ? 'selected' : '' }}>{{ $p }}</option>
@@ -401,12 +349,14 @@
                             </select>
                         </div>
                         <div class="col-12 col-md-6 col-xxl-2 d-flex gap-2">
-                            <button type="submit" class="btn-gold flex-fill d-inline-flex align-items-center justify-content-center gap-1 text-nowrap" style="height:40px; font-size:0.84rem; border-radius:10px;">
+                            <button type="submit" class="btn-gold flex-fill d-inline-flex align-items-center justify-content-center gap-1 text-nowrap" style="height:38px; font-size:0.82rem; border-radius:10px;">
                                 <i class="bi bi-funnel"></i><span>Apply</span>
                             </button>
-                            <a href="{{ route('dashboard', ['filter' => 'all']) }}" class="btn-ghost px-3 d-inline-flex align-items-center justify-content-center text-decoration-none text-nowrap" style="height:40px; font-size:0.84rem; border-radius:10px;">
+                            @if($hasActiveDashFilters)
+                            <a href="{{ route('dashboard', ['filter' => 'all']) }}" class="btn-ghost px-3 d-inline-flex align-items-center justify-content-center text-decoration-none text-nowrap" style="height:38px; font-size:0.82rem; border-radius:10px;">
                                 Reset
                             </a>
+                            @endif
                         </div>
                     </div>
                 </form>
@@ -509,12 +459,19 @@
                         </tr>
                         @empty
                         <tr id="emptyDashboardStreamPlaceholder">
-                            <td colspan="8" style="text-align:center; color:#8899AA; padding:3rem 1.5rem;">
-                                <i class="bi bi-inbox" style="font-size:1.8rem; display:block; margin-bottom:0.5rem; opacity:0.6;"></i>
-                                <div>No requests match current filter (<strong>{{ ucfirst($filter) }}</strong>) in the 24-hour operations window.</div>
-                                <a href="{{ route('dashboard', ['filter' => 'all']) }}" class="btn-gold px-3 py-1 mt-2 d-inline-block text-decoration-none" style="font-size:0.75rem;">
-                                    Show All 24h Requests
-                                </a>
+                            <td colspan="8" style="text-align:center; color:#8899AA; padding:2.75rem 1.5rem;">
+                                <i class="bi bi-inbox" style="font-size:1.6rem; display:block; margin-bottom:0.45rem; opacity:0.55;"></i>
+                                @if($hasActiveDashFilters)
+                                    <div style="font-size:0.86rem;">No requests match the current filter.</div>
+                                    <a href="{{ route('dashboard', ['filter' => 'all']) }}" class="btn-ghost px-3 py-1 mt-2 d-inline-block text-decoration-none" style="font-size:0.75rem;">
+                                        Clear Filter
+                                    </a>
+                                @else
+                                    <div style="font-size:0.86rem;">No active requests in the last 24 hours.</div>
+                                    <a href="{{ route('requests.index') }}" class="d-inline-block mt-1 text-decoration-none" style="font-size:0.78rem; color:var(--gold);">
+                                        View full request history &rarr;
+                                    </a>
+                                @endif
                             </td>
                         </tr>
                         @endforelse
