@@ -190,17 +190,63 @@ class GuestController extends Controller
         $validated = $request->validate([
             'guest_name'  => 'nullable|string|max:100',
             'category_id' => 'nullable|integer|exists:request_categories,id',
-            'description' => 'required|string|min:10|max:1000',
+            'description' => $request->hasFile('photo') ? 'nullable|string|max:1000' : 'required|string|min:10|max:1000',
+            'photo'       => 'nullable|file|image|mimes:jpg,jpeg,png,webp|max:10240',
         ]);
+
+        $photoPath = null;
+        $uploadedMime = 'image/jpeg';
+        $clientFilename = '';
+        if ($request->hasFile('photo')) {
+            try {
+                $photo = $request->file('photo');
+                $uploadedMime = $photo->getMimeType() ?: 'image/jpeg';
+                $clientFilename = (string) $photo->getClientOriginalName();
+                $safeExt = match ($uploadedMime) {
+                    'image/png'  => 'png',
+                    'image/webp' => 'webp',
+                    default      => 'jpg',
+                };
+                $filename = 'svc_' . time() . '_' . \Illuminate\Support\Str::random(8) . '.' . $safeExt;
+                $dest = public_path('uploads/service');
+                if (!file_exists($dest)) {
+                    mkdir($dest, 0755, true);
+                }
+                $photo->move($dest, $filename);
+                $photoPath = 'uploads/service/' . $filename;
+            } catch (\Throwable $e) {
+                Log::warning("Failed to save uploaded service photo: " . $e->getMessage());
+            }
+        }
 
         if (!self::DEMO_OFFLINE_MODE && ($room instanceof Room)) {
             try {
+                $userDesc = trim((string) ($validated['description'] ?? ''));
+                $photoSubmitted = !empty($photoPath) && file_exists(public_path($photoPath));
+
                 // Run Gemini triage BEFORE opening SQLite transaction so HTTP latency never holds DB write lock
                 $triage = null;
                 try {
-                    $triage = $gemini->triageRequest($validated['description'], 'service');
+                    if ($photoSubmitted) {
+                        $triage = $gemini->analyzeMaintenanceImage(
+                            public_path($photoPath),
+                            $uploadedMime,
+                            $userDesc,
+                            $clientFilename
+                        );
+                    } else {
+                        $triage = $gemini->triageRequest($userDesc, 'service');
+                    }
                 } catch (\Throwable $aiEx) {
                     Log::warning("AI triage failed for service request: " . $aiEx->getMessage());
+                }
+
+                if (empty($userDesc)) {
+                    $userDesc = !empty($triage['suggested_description'])
+                        ? $triage['suggested_description']
+                        : (!empty($triage['issue_detected'])
+                            ? $triage['issue_detected']
+                            : 'Guest service request submitted with photo attachment.');
                 }
 
                 $suggestedPriority = $triage['priority'] ?? 'medium';
@@ -213,13 +259,14 @@ class GuestController extends Controller
                     $resolvedCatId = $arranged?->id;
                 }
 
-                $serviceRequest = DB::transaction(function () use ($room, $validated, $resolvedCatId, $suggestedPriority, $suggestedDept, $triage, $suggestedCatName, $gemini) {
+                $serviceRequest = DB::transaction(function () use ($room, $validated, $resolvedCatId, $userDesc, $photoPath, $suggestedPriority, $suggestedDept, $triage, $suggestedCatName, $gemini) {
                     $sr = ServiceRequest::create([
                         'room_id'        => $room->id,
                         'type'           => 'service',
                         'guest_name'     => $validated['guest_name'] ?? 'Guest',
                         'category_id'    => $resolvedCatId,
-                        'description'    => $validated['description'],
+                        'description'    => $userDesc,
+                        'photo_path'     => $photoPath,
                         'priority'       => $suggestedPriority,
                         'department'     => $suggestedDept,
                         'status'         => 'pending',
@@ -229,7 +276,9 @@ class GuestController extends Controller
                     $sr->statusLogs()->create([
                         'from_status' => null,
                         'to_status'   => 'pending',
-                        'notes'       => 'Service request submitted by guest.',
+                        'notes'       => $photoPath
+                            ? 'Service request submitted by guest with photo evidence.'
+                            : 'Service request submitted by guest.',
                         'changed_by'  => null,
                     ]);
 
