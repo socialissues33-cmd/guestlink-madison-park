@@ -56,16 +56,16 @@
             z-index: 0;
             opacity: 1;
             background-image:
-                linear-gradient(90deg, rgba(7, 11, 18, 0.28) 0%, rgba(7, 11, 18, 0.24) 55%, rgba(7, 11, 18, 0.86) 86%, #070B12 100%),
-                linear-gradient(180deg, rgba(7, 11, 18, 0.45) 0%, rgba(7, 11, 18, 0.08) 42%, rgba(7, 11, 18, 0.55) 74%, rgba(7, 11, 18, 0.92) 100%),
+                linear-gradient(90deg, rgba(7, 11, 18, 0.22) 0%, rgba(7, 11, 18, 0.14) 55%, rgba(7, 11, 18, 0.84) 86%, #070B12 100%),
+                linear-gradient(180deg, rgba(7, 11, 18, 0.56) 0%, rgba(7, 11, 18, 0.06) 34%, rgba(7, 11, 18, 0.06) 78%, rgba(7, 11, 18, 0.72) 100%),
                 url('{{ asset("images/hotel/madison-entrance-night2-wide.jpg") }}');
         }
         .stage-bg-day {
             z-index: 1;
             opacity: 0;
             background-image:
-                linear-gradient(90deg, rgba(15, 23, 42, 0.20) 0%, rgba(15, 23, 42, 0.06) 46%, rgba(15, 23, 42, 0.0) 74%),
-                linear-gradient(180deg, rgba(255, 255, 255, 0.08) 0%, rgba(255, 255, 255, 0.0) 35%, rgba(15, 23, 42, 0.16) 68%, rgba(15, 23, 42, 0.72) 100%),
+                linear-gradient(90deg, rgba(15, 23, 42, 0.10) 0%, rgba(15, 23, 42, 0.03) 48%, rgba(15, 23, 42, 0.0) 74%),
+                linear-gradient(180deg, rgba(255, 255, 255, 0.34) 0%, rgba(255, 255, 255, 0.0) 30%, rgba(15, 23, 42, 0.04) 76%, rgba(15, 23, 42, 0.45) 100%),
                 url('{{ asset("images/hotel/madison-entrance-daylight-wide.jpg") }}?v={{ @filemtime(public_path("images/hotel/madison-entrance-daylight-wide.jpg")) }}');
             -webkit-mask-image: linear-gradient(90deg, #000 0%, #000 62%, rgba(0, 0, 0, 0.58) 78%, rgba(0, 0, 0, 0.14) 91%, transparent 100%);
             mask-image: linear-gradient(90deg, #000 0%, #000 62%, rgba(0, 0, 0, 0.58) 78%, rgba(0, 0, 0, 0.14) 91%, transparent 100%);
@@ -89,112 +89,29 @@
         .auth-stage::after {
             content: none;
         }
-        .stage-top, .stage-mid, .stage-bottom { position: relative; z-index: 2; }
-        .stage-mid {
-            margin-top: auto;
-            margin-bottom: 1.15rem;
-            padding: 0;
-            max-width: 420px;
-        }
-        .stage-depts {
-            display: flex;
-            flex-wrap: wrap;
-            align-items: center;
-            gap: 0.35rem 0.55rem;
-            font-size: 0.74rem;
-            font-weight: 500;
-            letter-spacing: 0.03em;
-            color: #C8C2B5;
-            margin-top: 0.45rem;
-        }
-        .stage-depts .dot {
-            color: #C9A24A;
-            opacity: 0.75;
-        }
+        .stage-top, .stage-bottom { position: relative; z-index: 2; }
         @media (prefers-reduced-motion: reduce) {
             .stage-bg-day, .stage-bg-night { transition: none !important; }
         }
 
         .stage-brand {
-            display: inline-flex; align-items: center; gap: 0.85rem; text-decoration: none;
+            display: inline-flex; align-items: center; gap: 1.15rem; text-decoration: none;
         }
         .stage-brand img {
-            width: 44px; height: 44px; object-fit: contain;
+            width: 68px; height: 68px; object-fit: contain;
+            filter: drop-shadow(0 4px 12px rgba(0, 0, 0, 0.35));
         }
         .stage-brand-name {
             display: block; font-family: 'Playfair Display', Georgia, serif;
-            font-size: 1.05rem; font-weight: 600; letter-spacing: 0.2em; text-transform: uppercase;
-            color: #F6F1E7; line-height: 1.1;
+            font-size: 1.6rem; font-weight: 600; letter-spacing: 0.18em; text-transform: uppercase;
+            color: #F6F1E7; line-height: 1.08;
+            text-shadow: 0 2px 14px rgba(0, 0, 0, 0.45);
         }
         .stage-brand-sub {
-            display: block; margin-top: 4px; font-size: 0.68rem; letter-spacing: 0.28em;
-            text-transform: uppercase; color: #C9A24A; font-weight: 600;
+            display: block; margin-top: 6px; font-size: 0.82rem; letter-spacing: 0.28em;
+            text-transform: uppercase; color: #D4AF56; font-weight: 600;
+            text-shadow: 0 1px 10px rgba(0, 0, 0, 0.45);
         }
-
-        .stage-eyebrow {
-            display: inline-flex; align-items: center; gap: 0.45rem;
-            font-size: 0.65rem; letter-spacing: 0.14em; text-transform: uppercase;
-            color: #D4AF56; font-weight: 600;
-            margin-bottom: 0.45rem;
-        }
-        .stage-eyebrow::before {
-            content: ''; width: 14px; height: 1px; background: #C9A24A;
-        }
-        .stage-headline {
-            font-family: 'Playfair Display', Georgia, serif;
-            font-size: clamp(1.35rem, 1.85vw, 1.65rem);
-            font-weight: 600;
-            line-height: 1.2;
-            color: #F6F1E7;
-            margin: 0;
-            max-width: 24ch;
-        }
-        .stage-headline em {
-            font-style: normal;
-            color: #D4AF56;
-            font-weight: 600;
-        }
-        .stage-copy {
-            font-size: 0.92rem; line-height: 1.65; color: #C8C2B5;
-            max-width: 44ch; margin: 0;
-        }
-
-        /* Clean Guest QR Notice on Left Panel */
-        .stage-guest-dock {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 0.75rem;
-            padding: 1rem 1.15rem;
-            border-radius: 16px;
-            background: rgba(11, 16, 27, 0.78);
-            backdrop-filter: blur(18px);
-            -webkit-backdrop-filter: blur(18px);
-            border: 1px solid rgba(201, 162, 74, 0.24);
-        }
-        .dock-info { display: flex; align-items: center; gap: 0.85rem; min-width: 0; }
-        .dock-icon {
-            width: 42px; height: 42px; border-radius: 12px;
-            background: rgba(201, 162, 74, 0.12);
-            border: 1px solid rgba(201, 162, 74, 0.35);
-            color: #E6CA7A;
-            display: inline-flex; align-items: center; justify-content: center;
-            font-size: 1.1rem; flex-shrink: 0;
-        }
-        .dock-title { font-size: 0.85rem; font-weight: 600; color: #F6F1E7; line-height: 1.25; }
-        .dock-sub { font-size: 0.74rem; color: #98A0AE; margin-top: 2px; }
-        .dock-btn {
-            display: inline-flex; align-items: center; gap: 0.4rem;
-            padding: 0.52rem 0.9rem; border-radius: 10px;
-            font-size: 0.76rem; font-weight: 600; text-decoration: none;
-            transition: all 0.2s ease; white-space: nowrap;
-        }
-        .dock-btn-ghost {
-            background: rgba(255, 255, 255, 0.04);
-            border: 1px solid rgba(246, 241, 231, 0.14);
-            color: #E7E2D7;
-        }
-        .dock-btn-ghost:hover { border-color: rgba(201, 162, 74, 0.5); color: #E6CA7A; }
 
         /* Right Form Workspace — calm obsidian neutral, zero radial color blobs */
         .auth-panel {
@@ -402,51 +319,22 @@
         html[data-theme="light"] .auth-stage::after {
             background: none;
         }
+        html[data-theme="light"] .stage-brand img {
+            filter: drop-shadow(0 2px 8px rgba(255, 255, 255, 0.75));
+        }
         html[data-theme="light"] .stage-brand-name {
             color: #0F172A;
-            text-shadow: 0 1px 10px rgba(255, 255, 255, 0.88);
+            text-shadow: 0 1px 12px rgba(255, 255, 255, 0.92);
         }
         html[data-theme="light"] .stage-brand-sub {
             color: #7A5408;
             font-weight: 700;
-            text-shadow: 0 1px 8px rgba(255, 255, 255, 0.88);
-        }
-        html[data-theme="light"] .stage-eyebrow {
-            color: #FCE69F;
-            font-weight: 700;
-            text-shadow: 0 1px 10px rgba(15, 23, 42, 0.92), 0 0 18px rgba(15, 23, 42, 0.72);
-        }
-        html[data-theme="light"] .stage-eyebrow::before {
-            background: #E6C36A;
-            height: 1.5px;
-        }
-        html[data-theme="light"] .stage-headline {
-            color: #FFFFFF;
-            text-shadow: 0 3px 18px rgba(15, 23, 42, 0.68);
-        }
-        html[data-theme="light"] .stage-headline em {
-            color: #F7DF94;
-            font-weight: 500;
-        }
-        html[data-theme="light"] .stage-copy {
-            color: #F8FAFC;
-            font-weight: 400;
-            text-shadow: 0 2px 12px rgba(15, 23, 42, 0.72);
+            text-shadow: 0 1px 10px rgba(255, 255, 255, 0.92);
         }
         html[data-theme="light"] .stage-bottom div {
-            color: #E2E8F0 !important;
+            color: #F1F5F9 !important;
             font-weight: 500;
-            text-shadow: 0 1px 8px rgba(15, 23, 42, 0.75);
-        }
-        html[data-theme="light"] .stage-divider {
-            background: rgba(247, 223, 148, 0.75);
-        }
-        html[data-theme="light"] .stage-depts {
-            color: #F1F5F9;
-            text-shadow: 0 1px 10px rgba(15, 23, 42, 0.82);
-        }
-        html[data-theme="light"] .stage-depts .dot {
-            color: #F7DF94;
+            text-shadow: 0 1px 8px rgba(15, 23, 42, 0.85);
         }
         html[data-theme="light"] .auth-panel {
             background: transparent;
@@ -548,20 +436,8 @@
             </a>
         </div>
 
-        <div class="stage-mid">
-            <div class="stage-eyebrow">GuestLink Staff Portal</div>
-            <h1 class="stage-headline">Hotel Operations &amp; <em>Guest Services</em></h1>
-            <div class="stage-depts">
-                <span>Front Desk</span>
-                <span class="dot">&middot;</span>
-                <span>Times Square Dining</span>
-                <span class="dot">&middot;</span>
-                <span>Housekeeping &amp; Engineering</span>
-            </div>
-        </div>
-
         <div class="stage-bottom">
-            <div style="font-size:0.74rem; color:#8C94A4; letter-spacing:0.05em;">
+            <div style="font-size:0.74rem; color:#9BA3B2; letter-spacing:0.05em;">
                 &copy; {{ date('Y') }} Madison Park Hotel &amp; Residences &middot; GuestLink
             </div>
         </div>
