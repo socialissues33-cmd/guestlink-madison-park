@@ -228,7 +228,7 @@ class GuestController extends Controller
                 $triage = null;
                 try {
                     if ($photoSubmitted) {
-                        $triage = $gemini->analyzeMaintenanceImage(
+                        $triage = $gemini->analyzeServiceImage(
                             public_path($photoPath),
                             $uploadedMime,
                             $userDesc,
@@ -534,6 +534,62 @@ class GuestController extends Controller
 
         return redirect()->route('guest.track', ['token' => $token, 'ref' => $mockRef])
             ->with('success', "Maintenance request submitted! Reference: {$mockRef}");
+    }
+
+    /**
+     * AJAX AI Image Vision analysis for guest service / housekeeping photo
+     */
+    public function analyzeServicePhoto(Request $request, string $token, GeminiService $gemini)
+    {
+        $this->resolveRoom($token);
+
+        $validator = Validator::make($request->all(), [
+            'photo' => 'required|file|image|mimes:jpg,jpeg,png,webp|max:10240',
+            'notes' => 'nullable|string|max:1000',
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json([
+                'success' => false,
+                'error'   => 'A valid photo (JPEG, PNG or WebP, max 10 MB) is required for analysis.',
+                'errors'  => $validator->errors(),
+            ], 422);
+        }
+
+        $photo = $request->file('photo');
+        $tempPath = $photo ? $photo->getRealPath() : null;
+        $mimeType = $photo ? ($photo->getMimeType() ?: 'image/jpeg') : 'image/jpeg';
+        $userNotes = (string) ($request->input('notes') ?? '');
+        $clientFilename = (string) ($request->input('filename') ?: ($photo ? $photo->getClientOriginalName() : ''));
+
+        try {
+            $analysis = ($tempPath && file_exists($tempPath))
+                ? $gemini->analyzeServiceImage($tempPath, $mimeType, $userNotes, $clientFilename)
+                : $gemini->inspectServiceImageWithHeuristics('', $userNotes, $clientFilename);
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::error('analyzeServicePhoto error: ' . $e->getMessage());
+            $analysis = $gemini->inspectServiceImageWithHeuristics($tempPath ?? '', $userNotes, $clientFilename);
+        }
+
+        if (empty($analysis) || empty($analysis['category'])) {
+            $analysis = $gemini->inspectServiceImageWithHeuristics($tempPath ?? '', $userNotes, $clientFilename);
+        }
+
+        $rawCategory = !empty($analysis['category']) ? $analysis['category'] : 'Room Cleaning';
+        $category = RequestCategory::arrangeCategory($rawCategory, 'service');
+
+        return response()->json([
+            'success'               => true,
+            'issue_detected'        => !empty($analysis['issue_detected']) ? $analysis['issue_detected'] : 'Guest Service Photo Reviewed',
+            'category'              => $category->name,
+            'category_id'           => $category->id,
+            'icon'                  => $category->icon,
+            'priority'              => !empty($analysis['priority']) ? strtolower($analysis['priority']) : 'low',
+            'department'            => !empty($analysis['department']) ? $analysis['department'] : 'Housekeeping',
+            'suggested_description' => !empty($analysis['suggested_description']) ? $analysis['suggested_description'] : 'Photo attached requesting in-room housekeeping or guest service assistance.',
+            'reason'                => !empty($analysis['reason']) ? $analysis['reason'] : 'Visual inspection completed.',
+            'source'                => $analysis['source'] ?? 'gemini_vision',
+        ]);
     }
 
     /**

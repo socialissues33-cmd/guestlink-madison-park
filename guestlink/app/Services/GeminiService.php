@@ -74,7 +74,7 @@ class GeminiService
             'gemini-flash-lite-latest',
         ]));
 
-        $attemptTimeout = max(3, min($timeout, 6));
+        $attemptTimeout = max(3, min($timeout, 12));
         $lastResponse = null;
         foreach ($models as $candidateModel) {
             $url = "https://generativelanguage.googleapis.com/v1beta/models/{$candidateModel}:generateContent";
@@ -387,29 +387,30 @@ PROMPT;
                 : 'The most specific classified category name (e.g. "Plumbing", "Door/Lock", "Electrical")';
 
             $prompt = <<<PROMPT
-You are a master hotel facilities engineer and expert AI diagnostic inspector for Madison Park Hotel.
-A hotel guest captured this photo of a maintenance problem in their room.
+You are a master hotel facilities engineer and expert AI visual diagnostic inspector for Madison Park Hotel.
+A hotel guest captured this photo of a room repair or maintenance issue.
 Image filename: "{$clientFilename}".
 Additional notes provided by guest: "{$userNotes}".
 
-CRITICAL INSTRUCTIONS FOR IMAGE INSPECTION:
-- Inspect the photo carefully and identify the exact problem (e.g. clogged shower drain with hair clump, clogged sink with dirty standing water, detached lever handle, leaking pipe joint, broken toilet flush, non-cooling AC, faulty electrical socket).
-- Do NOT guess or default to "Air Conditioning" or "Door/Lock" unless the photo specifically shows those items.
+CRITICAL INSTRUCTIONS FOR ACCURATE VISUAL INSPECTION:
+- Describe ONLY what is genuinely and clearly visible in the photo — NEVER invent or hallucinate defects, water, damage, or fixtures that are not actually shown in the image.
+- Identify the exact object and visible condition (e.g. clogged shower drain with hair buildup, clogged sink with standing water, detached door lever handle, leaking pipe joint, non-cooling split AC unit, damaged electrical outlet/bulb, broken furniture, stained/peeling wall, TV/remote error screen).
+- Do NOT guess or default to "Air Conditioning", "Plumbing", or "Door/Lock" unless the photo specifically shows those items.
 - Category rule: {$categoryRule}
 - Set priority appropriately:
-  * "low": Cosmetic marks, minor cabinet scuffs.
-  * "medium": Loose interior fixtures, detached lever handle, non-urgent lighting.
-  * "high": Clogged drains, standing water in sinks/showers, active water leaks, broken AC, or entrance lock malfunction.
-  * "urgent": Active room flooding, sewage overflow, sparking wires, or safety hazards.
-- Department: "Front Desk", "Maintenance", or "Housekeeping" (use "Maintenance" for any facility defect).
+  * "low": Minor cosmetic marks, scuffs, or small non-urgent adjustments.
+  * "medium": Loose interior fixtures, detached interior handle, flickering bulb, TV/Wi-Fi issue, minor furniture repair.
+  * "high": Clogged drains, standing water, active leaks, AC not cooling, no hot water, or entrance lock malfunction.
+  * "urgent": Active room flooding, sewage overflow, burnt/sparking electrical wires, or immediate safety hazards.
+- Department: "Front Desk", "Maintenance", or "Housekeeping" (use "Maintenance" for any facility/equipment defect).
 
 Return a JSON object with these exact keys:
-- "issue_detected": Concise specific title of the problem (e.g. "Clogged Shower Drain / Hair & Debris Blockage", "Clogged Sink Basin / Standing Water Drainage Blockage", "Detached Chrome Lever Handle / Loose Mounting Escutcheon").
+- "issue_detected": Concise, accurate title describing exactly what is visible in the photo.
 - "category": Per the category rule above.
 - "priority": One of "low", "medium", "high", "urgent".
 - "department": One of "Front Desk", "Maintenance", "Housekeeping".
-- "suggested_description": A clear, professional 1-2 sentence description explaining the visual defect observed so staff can prepare tools.
-- "reason": A brief explanation of the visual diagnostic triage.
+- "suggested_description": A clear, accurate 1-2 sentence guest-ready description of exactly what is shown in the photo so hotel staff know what tools or action to bring.
+- "reason": A brief 1-sentence explanation of why this priority and department were chosen based on the visual evidence.
 
 Return ONLY valid JSON, no markdown formatting.
 PROMPT;
@@ -434,7 +435,7 @@ PROMPT;
                     'responseSchema'   => $this->visionSchema($categories),
                     'thinkingConfig'   => str_contains($this->model, 'thinking') ? ['thinkingBudget' => 0] : null,
                 ]),
-            ], 8);
+            ], 12);
 
             if ($response && $response->successful()) {
                 $data = $response->json() ?? [];
@@ -464,6 +465,204 @@ PROMPT;
         }
 
         return $this->inspectImageWithHeuristics($imagePath, $userNotes, $clientFilename);
+    }
+
+    /**
+     * Inspect a guest service / housekeeping photo with Gemini Vision to accurately describe what is shown
+     * and classify the appropriate service category, priority, and hotel department.
+     */
+    public function analyzeServiceImage(string $imagePath, string $mimeType = 'image/jpeg', ?string $userNotes = '', ?string $clientFilename = ''): array
+    {
+        $userNotes = (string) ($userNotes ?? '');
+        $clientFilename = (string) ($clientFilename ?? '');
+
+        if (empty($this->apiKey) || $this->apiKey === 'your-gemini-api-key-here' || !file_exists($imagePath) || $this->isCooldownActive()) {
+            return $this->inspectServiceImageWithHeuristics($imagePath, $userNotes, $clientFilename);
+        }
+
+        try {
+            $preparedImg  = $this->prepareOptimizedImage($imagePath, $mimeType);
+            $imageData    = $preparedImg['data'];
+            $resolvedMime = $preparedImg['mimeType'];
+            $categories   = $this->activeCategoryNames('service');
+            $categoryRule = !empty($categories)
+                ? 'Choose EXACTLY ONE name from this list of active categories: ' . implode(' | ', $categories)
+                : 'Choose the closest service category (e.g. "Extra Towels", "Room Cleaning", "Extra Pillows", "Laundry Service", "Front Desk Concierge", "General Inquiry")';
+
+            $prompt = <<<PROMPT
+You are Madi, the expert Guest Services & Housekeeping visual assistant for Madison Park Hotel (GuestLink System).
+A hotel guest captured or uploaded this photo on the Guest Services Request form to show what they need in their room.
+Image filename: "{$clientFilename}".
+Additional notes provided by guest: "{$userNotes}".
+
+CRITICAL INSTRUCTIONS FOR ACCURATE VISUAL INSPECTION:
+- Inspect the photo carefully and describe ONLY what is genuinely and clearly visible in the image — NEVER invent items, stains, or problems that are not actually in the photo.
+- Common guest service photos include:
+  * Used, wet, missing, or empty bath/hand towel rack -> "Extra Towels", department "Housekeeping".
+  * Unmade bed, messy room, spills, stains on sheets/carpet/floor, overflowing trash bin, used dining trays -> "Room Cleaning", department "Housekeeping".
+  * Flat/missing pillows, blanket, or extra bedding needed -> "Extra Pillows", department "Housekeeping".
+  * Laundry bag, clothes needing pressing/washing, or garment care -> "Laundry Service", department "Housekeeping".
+  * Empty bottled water, empty toiletries/soap/shampoo/dental kit, or coffee/tea tray -> "Extra Towels" or "Room Cleaning" or "General Inquiry" (whichever best fits the active category list), department "Housekeeping".
+  * Room amenities, keycard, billing paper, dining/menu item, or concierge inquiry -> "Front Desk Concierge" or "Dining & Reservations", department "Front Desk".
+  * If the photo clearly shows a physical maintenance/repair defect (broken AC, leaking pipe, damaged lock/socket), accurately describe what is visible in the photo and route department to "Maintenance".
+- Category rule: {$categoryRule}
+- Set priority accurately:
+  * "low": Routine courtesy/amenity replenishments (extra towels, pillows, bottled water, toiletries, slippers, laundry pickup).
+  * "medium": Room makeup/cleaning, trash collection, bedsheet change, spills/stains needing housekeeping attention, concierge assistance.
+  * "high": Major spill/sanitation mess affecting room comfort right now, broken essential amenity, or urgent guest issue.
+  * "urgent": Safety, health, medical, or immediate hazard visible in the photo.
+- Department: ONLY one of "Housekeeping", "Front Desk", or "Maintenance".
+
+Return a JSON object with these exact keys:
+- "issue_detected": Concise, accurate title describing what is visible in the photo (e.g. "Used Towels Ready for Replacement", "Room Makeup & Bed Refresh Needed", "Empty Drinking Water Bottles / Replenishment", "Full Trash Bin Requiring Collection").
+- "category": Per the category rule above.
+- "priority": One of "low", "medium", "high", "urgent".
+- "department": One of "Housekeeping", "Front Desk", "Maintenance".
+- "suggested_description": A clear, polite, accurate 1-2 sentence guest service request describing exactly what is shown in the photo so hotel staff know precisely what to bring or do.
+- "reason": A brief 1-sentence explanation of the visual classification and routing.
+
+Return ONLY valid JSON, no markdown formatting.
+PROMPT;
+
+            $response = $this->postWithModelFailover([
+                'contents' => [
+                    [
+                        'parts' => [
+                            ['text' => $prompt],
+                            [
+                                'inlineData' => [
+                                    'mimeType' => $resolvedMime,
+                                    'data'     => $imageData,
+                                ],
+                            ],
+                        ],
+                    ],
+                ],
+                'generationConfig' => array_filter([
+                    'temperature'      => 0.1,
+                    'responseMimeType' => 'application/json',
+                    'responseSchema'   => $this->visionSchema($categories),
+                    'thinkingConfig'   => str_contains($this->model, 'thinking') ? ['thinkingBudget' => 0] : null,
+                ]),
+            ], 12);
+
+            if ($response && $response->successful()) {
+                $data = $response->json() ?? [];
+                $text = $this->extractCandidateText($data);
+                $cleanJson = preg_replace('/^```(?:json)?\s*|\s*```$/is', '', trim($text));
+                $parsed = json_decode($cleanJson, true);
+
+                if (json_last_error() === JSON_ERROR_NONE && isset($parsed['category'])) {
+                    return $this->normalizeTriage([
+                        'issue_detected'        => $parsed['issue_detected'] ?? 'Guest Service Photo Reviewed',
+                        'category'              => $parsed['category'] ?? 'Room Cleaning',
+                        'priority'              => $parsed['priority'] ?? 'low',
+                        'department'            => $parsed['department'] ?? 'Housekeeping',
+                        'suggested_description' => $parsed['suggested_description'] ?? 'Guest attached photo evidence for in-room service assistance.',
+                        'reason'                => $parsed['reason'] ?? 'Gemini Vision automated guest service photo inspection.',
+                        'source'                => 'gemini_vision',
+                    ]);
+                }
+            } elseif ($this->shouldTriggerCooldown($response)) {
+                $this->triggerCooldown();
+            }
+
+            Log::warning('Gemini Service Vision response was not valid JSON.', ['response' => $response?->body()]);
+        } catch (\Throwable $e) {
+            $this->triggerCooldown();
+            Log::error('Gemini Service Vision API call failed: ' . $e->getMessage());
+        }
+
+        return $this->inspectServiceImageWithHeuristics($imagePath, $userNotes, $clientFilename);
+    }
+
+    /**
+     * Service & housekeeping heuristic fallback when Gemini Vision API is offline or unavailable.
+     */
+    public function inspectServiceImageWithHeuristics(string $imagePath, ?string $userNotes = '', ?string $clientFilename = ''): array
+    {
+        $userNotes = trim((string) ($userNotes ?? ''));
+        $clientFilename = trim((string) ($clientFilename ?? ''));
+        $text = strtolower($userNotes . ' ' . $clientFilename . ' ' . basename($imagePath));
+
+        if (preg_match('/towel|bathmat|bathrobe|robe/i', $text)) {
+            return $this->normalizeTriage([
+                'issue_detected'        => 'Fresh Towels / Bath Linen Request',
+                'category'              => 'Extra Towels',
+                'priority'              => 'low',
+                'department'            => 'Housekeeping',
+                'suggested_description' => 'Photo attached requesting fresh bath towels and bath linen replenishment for the room.',
+                'reason'                => 'Housekeeping amenity request detected and routed to Housekeeping.',
+                'source'                => 'visual_inspection_engine',
+            ]);
+        }
+
+        if (preg_match('/pillow|blanket|duvet|bedsheet|sheet|linen|bed/i', $text)) {
+            $isCleaning = preg_match('/stain|dirty|mess|unmade|clean|change/i', $text);
+            return $this->normalizeTriage([
+                'issue_detected'        => $isCleaning ? 'Bed Makeup & Fresh Sheets Needed' : 'Extra Pillows & Bedding Request',
+                'category'              => $isCleaning ? 'Room Cleaning' : 'Extra Pillows',
+                'priority'              => $isCleaning ? 'medium' : 'low',
+                'department'            => 'Housekeeping',
+                'suggested_description' => $isCleaning
+                    ? 'Photo shows bedding requiring fresh sheets and room makeup service from Housekeeping.'
+                    : 'Photo attached requesting extra pillows or fresh bedding amenities for the room.',
+                'reason'                => 'Bedding and linen service request routed to Housekeeping.',
+                'source'                => 'visual_inspection_engine',
+            ]);
+        }
+
+        if (preg_match('/laundry|clothes|garment|shirt|iron|press/i', $text)) {
+            return $this->normalizeTriage([
+                'issue_detected'        => 'Laundry & Garment Care Pickup',
+                'category'              => 'Laundry Service',
+                'priority'              => 'low',
+                'department'            => 'Housekeeping',
+                'suggested_description' => 'Photo attached for guest laundry pickup or garment pressing service.',
+                'reason'                => 'Laundry and garment service request routed to Housekeeping.',
+                'source'                => 'visual_inspection_engine',
+            ]);
+        }
+
+        if (preg_match('/trash|garbage|bin|spill|mess|dirty|clean|vacuum|mop|stain|tray/i', $text)) {
+            return $this->normalizeTriage([
+                'issue_detected'        => 'Room Cleaning / Trash & Spill Assistance',
+                'category'              => 'Room Cleaning',
+                'priority'              => 'medium',
+                'department'            => 'Housekeeping',
+                'suggested_description' => 'Photo shows room area requiring housekeeping cleanup, trash collection, or room makeup.',
+                'reason'                => 'Room cleaning and sanitation request routed to Housekeeping.',
+                'source'                => 'visual_inspection_engine',
+            ]);
+        }
+
+        if (preg_match('/water|bottle|toiletries|soap|shampoo|toothbrush|dental|coffee|tea|mug|cup/i', $text)) {
+            return $this->normalizeTriage([
+                'issue_detected'        => 'In-Room Amenity & Refreshment Replenishment',
+                'category'              => 'Extra Towels',
+                'priority'              => 'low',
+                'department'            => 'Housekeeping',
+                'suggested_description' => 'Photo attached requesting replenishment of complimentary bottled water, toiletries, or in-room refreshments.',
+                'reason'                => 'Routine in-room amenity replenishment routed to Housekeeping.',
+                'source'                => 'visual_inspection_engine',
+            ]);
+        }
+
+        if (preg_match('/leak|ac|aircon|broken|socket|spark|clog|door|lock|pipe|faucet/i', $text)) {
+            return $this->inspectImageWithHeuristics($imagePath, $userNotes, $clientFilename);
+        }
+
+        return $this->normalizeTriage([
+            'issue_detected'        => 'Guest Service Photo Attached',
+            'category'              => 'Room Cleaning',
+            'priority'              => 'low',
+            'department'            => 'Housekeeping',
+            'suggested_description' => $userNotes !== ''
+                ? $userNotes
+                : 'Guest attached photo evidence for in-room housekeeping or guest service assistance.',
+            'reason'                => 'Photo evidence attached and routed to Housekeeping for prompt review.',
+            'source'                => 'visual_inspection_engine',
+        ]);
     }
 
     /**

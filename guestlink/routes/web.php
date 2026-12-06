@@ -24,6 +24,7 @@ Route::prefix('guest/{token}')->name('guest.')->middleware(['throttle:guest-read
     Route::get('/',              [GuestController::class, 'landing'])            ->name('landing');
     Route::get('/service',       [GuestController::class, 'serviceRequestForm']) ->name('service');
     Route::post('/service',      [GuestController::class, 'serviceRequestStore'])->name('service.store')->middleware('throttle:guest-write');
+    Route::post('/service/analyze-photo', [GuestController::class, 'analyzeServicePhoto'])->name('service.analyze')->middleware('throttle:guest-ai');
     Route::get('/maintenance',   [GuestController::class, 'maintenanceForm'])    ->name('maintenance');
     Route::post('/maintenance',  [GuestController::class, 'maintenanceStore'])   ->name('maintenance.store')->middleware('throttle:guest-write');
     Route::post('/maintenance/analyze-photo', [GuestController::class, 'analyzeMaintenancePhoto'])->name('maintenance.analyze')->middleware('throttle:guest-ai');

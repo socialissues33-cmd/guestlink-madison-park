@@ -472,14 +472,21 @@ galleryInput.addEventListener('change', function() {
     if (this.files && this.files[0]) handlePhotoSelected(this.files[0], galleryInput);
 });
 
+let lastMaintAiDescription = '';
+
 btnRemovePhoto.addEventListener('click', function(e) {
     e.stopPropagation();
     currentAttachedFile = null;
+    if (textarea && textarea.value.trim() === lastMaintAiDescription) {
+        textarea.value = '';
+        updateCount();
+    }
+    lastMaintAiDescription = '';
     cameraInput.value = '';
     galleryInput.value = '';
     galleryInput.name = 'photo';
     cameraInput.removeAttribute('name');
-    photoPreviewImg.src = '';
+    photoPreviewImg.removeAttribute('src');
     photoPreviewContainer.classList.add('hidden');
     dropzoneArea.classList.remove('hidden');
     aiScanBanner.classList.add('hidden');
@@ -508,10 +515,13 @@ async function analyzePhotoWithAI(file) {
     aiScanTitle.textContent = 'Inspecting photo with Gemini AI...';
 
     const optimizedFile = await compressImageBeforeUpload(file);
+    const currentText = textarea ? textarea.value.trim() : '';
+    const guestNotesForAi = (currentText && currentText !== lastMaintAiDescription) ? currentText : '';
+
     const formData = new FormData();
     formData.append('photo', optimizedFile);
     formData.append('filename', optimizedFile.name || file.name || '');
-    formData.append('notes', textarea.value || '');
+    formData.append('notes', guestNotesForAi);
     formData.append('_token', '{{ csrf_token() }}');
 
     fetch('{{ route("guest.maintenance.analyze", $token) }}', {
@@ -584,12 +594,13 @@ async function analyzePhotoWithAI(file) {
 
         if (data.suggested_description) {
             const currentVal = textarea.value.trim();
-            const isGeneric = !currentVal || currentVal.length < 15 || currentVal.includes('Photo captured of maintenance problem');
+            const isGeneric = !currentVal || currentVal.length < 15 || currentVal === lastMaintAiDescription || currentVal.includes('Photo captured of maintenance problem');
             if (isGeneric) {
                 textarea.value = data.suggested_description;
             } else if (!currentVal.includes(data.suggested_description)) {
                 textarea.value = currentVal + "\n\n[AI Diagnostic Inspection]: " + data.suggested_description;
             }
+            lastMaintAiDescription = data.suggested_description;
             updateCount();
             textarea.classList.add('field-auto-highlight');
             setTimeout(() => textarea.classList.remove('field-auto-highlight'), 1800);
@@ -601,7 +612,7 @@ async function analyzePhotoWithAI(file) {
         aiScanShimmer.classList.add('hidden');
         aiScanResult.classList.remove('hidden');
         aiScanTitle.textContent = 'Photo Attached';
-        aiScanResult.innerHTML = '<span class="text-[#C8C2B5]">Photo evidence attached. Engineering staff will inspect upon submission.</span>';
+        aiScanResult.innerHTML = '<span class="text-[#C8C2B5]">Photo evidence attached. Maintenance staff will inspect upon submission.</span>';
     });
 }
 

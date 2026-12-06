@@ -136,23 +136,26 @@
                     {{-- Live Photo Preview --}}
                     <div id="svcPhotoPreviewContainer" class="hidden mt-2.5 rounded-2xl border border-[color:var(--mp-line)] bg-[#080C14] p-3 relative">
                         <div class="relative rounded-xl overflow-hidden max-h-52 bg-black flex items-center justify-center border border-[color:var(--mp-hairline)]">
-                            <img id="svcPhotoPreviewImg" src="" alt="Attached request photo" class="w-full max-h-52 object-cover">
+                            <img id="svcPhotoPreviewImg" alt="Attached request photo" class="w-full max-h-52 object-cover">
                             <button type="button" id="btnSvcRemovePhoto" aria-label="Remove Photo" title="Remove Photo"
                                     class="mp-photo-control absolute top-2.5 right-2.5 w-8 h-8 rounded-full bg-[#080C14]/85 backdrop-blur-md border border-white/15 text-[#E7E2D7] hover:bg-rose-600 hover:text-white flex items-center justify-center text-xs transition-colors cursor-pointer">
                                 <i class="bi bi-x-lg"></i>
                             </button>
                         </div>
-                        <div class="flex items-center justify-between mt-2.5 pt-2 border-t border-[color:var(--mp-hairline)] text-xs">
+                        <div class="flex items-center justify-between gap-2 mt-2.5 pt-2 border-t border-[color:var(--mp-hairline)] text-xs">
                             <div class="flex items-center gap-1.5 text-[#C8C2B5] min-w-0">
                                 <i class="bi bi-check-circle-fill text-emerald-400 shrink-0"></i>
-                                <span id="svcPhotoFileName" class="truncate max-w-[170px] font-mono text-[11px]">photo.jpg</span>
+                                <span id="svcPhotoFileName" class="truncate max-w-[140px] font-mono text-[11px]">photo.jpg</span>
                             </div>
-                            <div class="flex items-center gap-1.5">
+                            <div class="flex items-center gap-1.5 shrink-0">
                                 <button type="button" id="btnSvcRetake" class="mp-chip !py-1 !px-2 !text-[11px]">
                                     <i class="bi bi-camera"></i> Retake
                                 </button>
                                 <button type="button" id="btnSvcReplace" class="mp-chip !py-1 !px-2 !text-[11px]">
                                     <i class="bi bi-image"></i> Replace
+                                </button>
+                                <button type="button" id="btnSvcReanalyze" class="mp-chip is-active !py-1 !px-2 !text-[11px]">
+                                    <i class="bi bi-stars"></i> Re-Scan
                                 </button>
                             </div>
                         </div>
@@ -166,13 +169,13 @@
                                 <span id="svcAiScanIcon" class="hidden text-[color:var(--mp-gold-bright)]"><i class="bi bi-stars"></i></span>
                                 <span id="svcAiScanTitle" class="text-xs font-semibold text-[#F6F1E7] truncate">Inspecting photo with Gemini AI...</span>
                             </div>
-                            <span id="svcAiScanBadge" class="hidden mp-status-pill !py-0.5 !px-2 !text-[10px]">Ready</span>
+                            <span id="svcAiScanBadge" class="hidden mp-status-pill !py-0.5 !px-2 !text-[10px]">AI Vision</span>
                         </div>
                         <div id="svcAiScanShimmer" class="space-y-1.5">
                             <div class="h-2 rounded-full svc-shimmer-bg w-full"></div>
                             <div class="h-2 rounded-full svc-shimmer-bg w-3/4"></div>
                         </div>
-                        <div id="svcAiScanResult" class="hidden text-xs text-[#C8C2B5] leading-relaxed"></div>
+                        <div id="svcAiScanResult" class="hidden space-y-2"></div>
                     </div>
                 </div>
 
@@ -360,11 +363,16 @@ document.getElementById('serviceForm').addEventListener('submit', function() {
     const btnRem = document.getElementById('btnSvcRemovePhoto');
     const btnRet = document.getElementById('btnSvcRetake');
     const btnRep = document.getElementById('btnSvcReplace');
+    const btnRes = document.getElementById('btnSvcReanalyze');
+
+    let currentSvcPhotoFile = null;
+    let lastSvcAiDescription = '';
 
     if (btnCam) btnCam.addEventListener('click', (e) => { e.stopPropagation(); camIn.click(); });
     if (btnGal) btnGal.addEventListener('click', (e) => { e.stopPropagation(); galIn.click(); });
-    if (btnRet) btnRet.addEventListener('click', () => camIn.click());
-    if (btnRep) btnRep.addEventListener('click', () => galIn.click());
+    if (btnRet) btnRet.addEventListener('click', (e) => { e.stopPropagation(); camIn.click(); });
+    if (btnRep) btnRep.addEventListener('click', (e) => { e.stopPropagation(); galIn.click(); });
+    if (btnRes) btnRes.addEventListener('click', (e) => { e.stopPropagation(); if (currentSvcPhotoFile) analyzeSvcPhotoWithAI(currentSvcPhotoFile); });
     drop.addEventListener('click', () => camIn.click());
 
     drop.addEventListener('dragover', (e) => { e.preventDefault(); drop.classList.add('is-drag'); });
@@ -420,6 +428,7 @@ document.getElementById('serviceForm').addEventListener('submit', function() {
         reader.readAsDataURL(file);
 
         const optimized = await compressPhoto(file);
+        currentSvcPhotoFile = optimized;
         try {
             const dt = new DataTransfer();
             dt.items.add(optimized);
@@ -441,7 +450,10 @@ document.getElementById('serviceForm').addEventListener('submit', function() {
             if (ast) ast.classList.add('hidden');
         }
 
-        // Run optional AI visual scan
+        analyzeSvcPhotoWithAI(optimized);
+    }
+
+    async function analyzeSvcPhotoWithAI(file) {
         banner.classList.remove('hidden');
         spinner.classList.remove('hidden');
         iconEl.classList.add('hidden');
@@ -450,13 +462,17 @@ document.getElementById('serviceForm').addEventListener('submit', function() {
         result.classList.add('hidden');
         titleEl.textContent = 'Inspecting photo with Gemini AI...';
 
+        const optimized = await compressPhoto(file);
+        const currentText = textarea ? textarea.value.trim() : '';
+        const guestNotesForAi = (currentText && currentText !== lastSvcAiDescription) ? currentText : '';
+
         const fd = new FormData();
         fd.append('photo', optimized);
         fd.append('filename', optimized.name || file.name || '');
-        fd.append('notes', textarea ? textarea.value : '');
+        fd.append('notes', guestNotesForAi);
         fd.append('_token', '{{ csrf_token() }}');
 
-        fetch('{{ route("guest.maintenance.analyze", $token) }}', {
+        fetch('{{ route("guest.service.analyze", $token) }}', {
             method: 'POST',
             headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
             body: fd,
@@ -468,11 +484,69 @@ document.getElementById('serviceForm').addEventListener('submit', function() {
             badgeEl.classList.remove('hidden');
             shimmer.classList.add('hidden');
             result.classList.remove('hidden');
-            titleEl.textContent = 'Photo Attached & Scanned';
-            result.textContent = data.reason || 'Photo attached for Front Desk & Housekeeping review.';
-            if (data.suggested_description && textarea && (!textarea.value.trim() || textarea.value.trim().length < 10)) {
-                textarea.value = data.suggested_description;
+            titleEl.textContent = 'Visual Inspection Complete';
+
+            const prioLower = String(data.priority || 'low').toLowerCase();
+            const priorityColor = prioLower === 'urgent'
+                ? 'bg-rose-500/15 text-rose-300 border-rose-500/35'
+                : (prioLower === 'high'
+                    ? 'bg-[rgba(201,162,74,0.15)] text-[#E6CA7A] border-[rgba(201,162,74,0.4)]'
+                    : 'bg-sky-500/15 text-sky-300 border-sky-500/30');
+
+            result.innerHTML = `
+                <div class="font-serif font-semibold text-sm text-[#F6F1E7]">${escapeHtml(data.issue_detected || 'Photo Reviewed')}</div>
+                <div class="flex items-center gap-1.5 flex-wrap pt-0.5">
+                    <span class="px-2 py-0.5 rounded-md text-[11px] font-semibold uppercase border ${priorityColor}">
+                        ${escapeHtml(data.priority || 'Low')} Priority
+                    </span>
+                    <span class="px-2 py-0.5 rounded-md text-[11px] font-medium bg-white/[0.04] text-[#E6CA7A] border border-white/10">
+                        ${escapeHtml(data.department || 'Housekeeping')}
+                    </span>
+                    <span class="px-2 py-0.5 rounded-md text-[11px] font-medium bg-white/[0.04] text-[#C8C2B5] border border-white/10">
+                        ${escapeHtml(data.category || 'Room Cleaning')}
+                    </span>
+                </div>
+                <div class="text-xs text-[#98A0AE] leading-relaxed pt-1">
+                    ${escapeHtml(data.reason || 'Photo analyzed by Madison Park AI assistant.')}
+                </div>
+            `;
+
+            if (data.category && catSelect) {
+                let matched = false;
+                const searchCat = data.category.toLowerCase();
+                for (let i = 1; i < catSelect.options.length; i++) {
+                    const optVal = catSelect.options[i].value;
+                    const optText = (catSelect.options[i].getAttribute('data-name') || catSelect.options[i].text).toLowerCase();
+                    if ((data.category_id && optVal == data.category_id) || optText.includes(searchCat) || searchCat.includes(optText)) {
+                        catSelect.selectedIndex = i;
+                        matched = true;
+                        break;
+                    }
+                }
+                if (!matched && Number.isInteger(Number(data.category_id)) && Number(data.category_id) > 0) {
+                    const arrangedOpt = document.createElement('option');
+                    arrangedOpt.value = String(Number(data.category_id));
+                    arrangedOpt.setAttribute('data-name', searchCat);
+                    arrangedOpt.textContent = `${data.category} (AI Classified)`;
+                    catSelect.appendChild(arrangedOpt);
+                    arrangedOpt.selected = true;
+                }
+                catSelect.classList.add('border-[color:var(--mp-gold-bright)]');
+                setTimeout(() => catSelect.classList.remove('border-[color:var(--mp-gold-bright)]'), 1800);
+            }
+
+            if (data.suggested_description && textarea) {
+                const cur = textarea.value.trim();
+                const shouldReplace = !cur || cur.length < 15 || cur === lastSvcAiDescription;
+                if (shouldReplace) {
+                    textarea.value = data.suggested_description;
+                } else if (!cur.includes(data.suggested_description)) {
+                    textarea.value = cur + "\n\n[AI Photo Description]: " + data.suggested_description;
+                }
+                lastSvcAiDescription = data.suggested_description;
                 updateCount();
+                textarea.classList.add('border-[color:var(--mp-gold-bright)]');
+                setTimeout(() => textarea.classList.remove('border-[color:var(--mp-gold-bright)]'), 1800);
             }
         })
         .catch(() => {
@@ -481,7 +555,7 @@ document.getElementById('serviceForm').addEventListener('submit', function() {
             shimmer.classList.add('hidden');
             result.classList.remove('hidden');
             titleEl.textContent = 'Photo Attached';
-            result.textContent = 'Photo will be sent directly to Front Desk & Housekeeping with your request.';
+            result.innerHTML = '<span class="text-xs text-[#C8C2B5]">Photo attached and ready to send to Front Desk &amp; Housekeeping.</span>';
         });
     }
 
@@ -491,11 +565,17 @@ document.getElementById('serviceForm').addEventListener('submit', function() {
     if (btnRem) {
         btnRem.addEventListener('click', (e) => {
             e.stopPropagation();
+            currentSvcPhotoFile = null;
+            if (textarea && textarea.value.trim() === lastSvcAiDescription) {
+                textarea.value = '';
+                updateCount();
+            }
+            lastSvcAiDescription = '';
             camIn.value = '';
             galIn.value = '';
             galIn.name = 'photo';
             camIn.removeAttribute('name');
-            imgEl.src = '';
+            imgEl.removeAttribute('src');
             preview.classList.add('hidden');
             drop.classList.remove('hidden');
             banner.classList.add('hidden');
