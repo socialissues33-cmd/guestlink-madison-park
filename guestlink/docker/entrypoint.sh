@@ -47,7 +47,9 @@ export APP_KEY
 cd "$APP_DIR"
 php artisan migrate --force
 
-if [ "${NEEDS_SEED:-0}" = "1" ]; then
+USER_COUNT="$(sqlite3 "$TARGET_DB" "SELECT COUNT(*) FROM users;" 2>/dev/null || echo 0)"
+if [ "${NEEDS_SEED:-0}" = "1" ] || [ "${USER_COUNT:-0}" = "0" ]; then
+    echo "[GuestLink] Empty user table detected — running DatabaseSeeder..."
     php artisan db:seed --force
 fi
 
