@@ -113,8 +113,13 @@
         @yield('content')
     </main>
 
-    {{-- Madison AI Concierge Floating Assistant & Interactive Drawer --}}
-    @include('guest.partials.ai-concierge-drawer')
+    @php
+        $activeNavToken = $token ?? (isset($room) ? ($room->qr_token ?? null) : null);
+    @endphp
+    {{-- Madison AI Concierge Floating Assistant & Interactive Drawer (active room sessions only) --}}
+    @if(!empty($activeNavToken))
+        @include('guest.partials.ai-concierge-drawer')
+    @endif
 
     {{-- Floating Live Status Alert Banner --}}
     <div id="guestToastContainer" style="position:fixed; top:max(1rem, env(safe-area-inset-top, 1rem)); left:50%; transform:translateX(-50%); z-index:99999; width:min(92%, 440px); pointer-events:none; display:flex; flex-direction:column; gap:10px;"></div>
@@ -233,9 +238,7 @@
     }
 
     // ── Real-Time Polling Engine for Guest Portal (Every 3.5 Seconds) ────
-    @php
-        $activeNavToken = $token ?? (isset($room) ? $room->qr_token : 'SMFnULzAzhY8LcBx0BHy0IGSuRybuqwf');
-    @endphp
+    @if(!empty($activeNavToken))
     const layoutPollTrackRef = new URLSearchParams(window.location.search).get('ref') || '';
     let previousTrackedStatus = null;
     let guestPortalLastUpdated = null;
@@ -298,6 +301,12 @@
             isGuestPollInFlight = false;
         });
     }
+
+    setInterval(pollGuestPortal, 8000);
+    document.addEventListener('visibilitychange', () => {
+        if (!document.hidden) pollGuestPortal();
+    });
+    @endif
 
     let __mpGuestActiveVt = null;
     let __mpGuestThemeFallbackTimer = null;
@@ -363,11 +372,6 @@
         clearTimeout(__mpGuestThemeFallbackTimer);
         __mpGuestThemeFallbackTimer = setTimeout(() => root.classList.remove('theme-switching-fallback'), 480);
     };
-
-    setInterval(pollGuestPortal, 8000);
-    document.addEventListener('visibilitychange', () => {
-        if (!document.hidden) pollGuestPortal();
-    });
     </script>
     {{-- Madison Park emoji-to-icon pass (delete this line to roll back) --}}
 <script src="{{ asset('js/madison-icons.js') }}?v={{ @filemtime(public_path('js/madison-icons.js')) }}" defer></script>

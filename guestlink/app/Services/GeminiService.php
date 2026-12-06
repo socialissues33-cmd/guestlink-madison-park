@@ -63,6 +63,7 @@ class GeminiService
 
     /**
      * Send request to primary Gemini model with automatic live failover to backup flash/flash-lite models on HTTP 404/429/503.
+     * Automatically disables slow thinking tokens per candidate model when targeting 2.5/thinking models.
      */
     private function postWithModelFailover(array $payload, int $timeout = 8): ?\Illuminate\Http\Client\Response
     {
@@ -73,15 +74,22 @@ class GeminiService
             'gemini-flash-lite-latest',
         ]));
 
-        $attemptTimeout = max(3, min($timeout, 8));
+        $attemptTimeout = max(3, min($timeout, 6));
         $lastResponse = null;
         foreach ($models as $candidateModel) {
             $url = "https://generativelanguage.googleapis.com/v1beta/models/{$candidateModel}:generateContent";
+            $candidatePayload = $payload;
+            if (str_contains($candidateModel, 'thinking') || str_starts_with($candidateModel, 'gemini-2.5-')) {
+                $candidatePayload['generationConfig']['thinkingConfig'] = ['thinkingBudget' => 0];
+            } else {
+                unset($candidatePayload['generationConfig']['thinkingConfig']);
+            }
+
             try {
                 $res = Http::connectTimeout(3)->timeout($attemptTimeout)
                     ->withOptions(['curl' => [CURLOPT_IPRESOLVE => CURL_IPRESOLVE_V4]])
                     ->withHeaders(['x-goog-api-key' => $this->apiKey])
-                    ->post($url, $payload);
+                    ->post($url, $candidatePayload);
 
                 if ($res->successful()) {
                     return $res;
@@ -98,6 +106,14 @@ class GeminiService
         }
 
         return $lastResponse;
+    }
+
+    private function shouldTriggerCooldown(?\Illuminate\Http\Client\Response $response): bool
+    {
+        if (!$response) {
+            return true;
+        }
+        return in_array($response->status(), [429, 500, 502, 503, 504], true);
     }
 
     /**
@@ -149,7 +165,7 @@ class GeminiService
                     ]);
                     return $this->applyHotelPriorityFloor($normalized, $description);
                 }
-            } else {
+            } elseif ($this->shouldTriggerCooldown($response)) {
                 $this->triggerCooldown();
             }
 
@@ -211,8 +227,8 @@ PROMPT;
         $description = strtolower($description);
 
         // Default baseline
-        $priority   = ($type === 'maintenance') ? 'High' : 'Low';
-        $department = ($type === 'maintenance') ? 'Engineering' : 'Housekeeping';
+        $priority   = ($type === 'maintenance') ? 'high' : 'low';
+        $department = ($type === 'maintenance') ? 'Maintenance' : 'Housekeeping';
         $category   = ($type === 'maintenance') ? 'Air Conditioning' : 'Housekeeping';
 
         // 1. Safety & Emergency (Highest Priority)
@@ -437,7 +453,7 @@ PROMPT;
                         'source'                => 'gemini_vision',
                     ]);
                 }
-            } else {
+            } elseif ($this->shouldTriggerCooldown($response)) {
                 $this->triggerCooldown();
             }
 
@@ -1452,6 +1468,10 @@ VISUAL PHOTO EVIDENCE ATTACHED BY GUEST:
 - If it shows food, menus, or hotel amenities, explain what is shown and guide the guest on ordering or requesting.
 IMG : '';
 
+        $wifi = QrUrlService::getWifiConfig();
+        $wifiSsid = $wifi['wifiSsid'] ?? 'MadisonPark_Guest';
+        $wifiPass = $wifi['wifiPassword'] ?? 'luxurywelcome';
+
         return <<<PROMPT
 You are "Madi", the dedicated Virtual Hotel Concierge for The Madison Park Hotel & Residences.
 You are assisting an in-house guest staying in Room {$roomNumber}.
@@ -1485,7 +1505,7 @@ YOUR PERSONA & CAPABILITIES (FOR IN-SCOPE HOTEL REQUESTS):
 
 HOTEL DIRECTORY & POLICIES (MADISON PARK HOTEL):
 - Room: Room {$roomNumber} (Executive Suite).
-- Wi-Fi: Complimentary 100 Mbps fiber. Network: "MadisonPark_Guest", Password: "luxurywelcome".
+- Wi-Fi: Complimentary 100 Mbps fiber. Network: "{$wifiSsid}", Password: "{$wifiPass}".
 - Front Desk / Concierge: 24 Hours Daily. In-room telephone: Dial Ext. 0.
 - Check-in: 2:00 PM | Check-out: 12:00 PM (Noon). Complimentary late check-out until 1:00 PM upon availability.
 - Dining (Times Square Restaurant - Ground Floor): Open 6:00 AM – 11:00 PM. In-Room Dining is available 24/7.
@@ -1736,10 +1756,13 @@ PROMPT;
 
         // 4. Wi-Fi & Connectivity
         if (preg_match('/\b(?:wifi|wi-fi|internet|network|password|login|connect|speed)\b/i', $q)) {
+            $wifi = QrUrlService::getWifiConfig();
+            $wifiSsid = $wifi['wifiSsid'] ?? 'MadisonPark_Guest';
+            $wifiPass = $wifi['wifiPassword'] ?? 'luxurywelcome';
             $reply = "### 📶 Complimentary High-Speed Wi-Fi\n\n"
                 . "Welcome to Madison Park Hotel's dedicated fiber internet network! Wi-Fi is complimentary for all in-house guests in Room **{$roomNumber}**.\n\n"
-                . "- **Network Name (SSID):** `MadisonPark_Guest`\n"
-                . "- **Password:** `luxurywelcome`\n"
+                . "- **Network Name (SSID):** `{$wifiSsid}`\n"
+                . "- **Password:** `{$wifiPass}`\n"
                 . "- **Speed:** Up to 100 Mbps fiber connection across all guest rooms, lobby, and function halls.\n\n"
                 . "If you encounter any connection difficulty, please contact Front Desk by dialing **Ext. 0**.";
 

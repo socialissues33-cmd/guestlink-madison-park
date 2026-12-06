@@ -1371,13 +1371,15 @@ function executeDeleteConversation() {
 
         if (data.success) {
             knownStaffMsgIds.clear();
+            const countEl = document.getElementById('floatingChatMsgCount');
+            if (countEl) countEl.textContent = '0';
             const thread = document.getElementById('staffChatThread');
             if (thread) {
                 thread.innerHTML = `
                     <div id="emptyStaffChatPlaceholder" class="text-center py-4 my-auto" style="color:#8899AA; font-size:0.82rem;">
-                        <div style="font-size:1.5rem; margin-bottom:0.3rem;">💬</div>
+                        <div style="font-size:1.5rem; margin-bottom:0.3rem;"><i class="bi bi-chat-dots"></i></div>
                         Conversation history deleted.<br>
-                        Click <strong>⚡ Instant Madi Reply</strong> or type a message below to greet or update the guest.
+                        Click <strong>Instant Madi Reply</strong> or type a message below to greet or update the guest.
                     </div>
                 `;
             }
@@ -1401,7 +1403,7 @@ function triggerAiDraft() {
     if (!input) return;
 
     btns.forEach(b => b.disabled = true);
-    icons.forEach(ic => ic.innerHTML = '<span class="spinner-border spinner-border-sm" style="width:12px; height:12px;" role="status"></span>');
+    icons.forEach(ic => { ic.className = ''; ic.innerHTML = '<span class="spinner-border spinner-border-sm" style="width:12px; height:12px;" role="status"></span>'; });
     texts.forEach(t => t.textContent = 'Drafting AI Reply...');
 
     fetch(staffAiDraftUrl, {
@@ -1498,7 +1500,7 @@ function handleSendStaffMessage(e) {
     appendMessageToStaffThread({
         id: tempId,
         sender_type: 'staff',
-        sender_name: '{{ addslashes(auth()->user()->name) }}',
+        sender_name: @json(auth()->user()->name),
         message: messageText,
         formatted_time: 'Just now'
     }, true);
@@ -1546,11 +1548,24 @@ function handleSendStaffMessage(e) {
     });
 }
 
+function getHighestKnownStaffMsgId() {
+    let maxId = 0;
+    knownStaffMsgIds.forEach(id => {
+        const n = Number(id);
+        if (Number.isFinite(n) && n > maxId) maxId = n;
+    });
+    return maxId;
+}
+
 function pollStaffTicketMessages() {
+    if (!document.getElementById('staffChatThread')) return;
     if (document.hidden || isSendingStaffMsg || isTicketChatPollInFlight) return;
     isTicketChatPollInFlight = true;
 
-    fetch(staffMessagesUrl, {
+    const maxId = getHighestKnownStaffMsgId();
+    const pollUrl = maxId > 0 ? `${staffMessagesUrl}?since_id=${maxId}` : staffMessagesUrl;
+
+    fetch(pollUrl, {
         cache: 'no-store',
         credentials: 'same-origin',
         headers: {
@@ -1558,22 +1573,29 @@ function pollStaffTicketMessages() {
             'X-Requested-With': 'XMLHttpRequest'
         }
     })
-    .then(r => r.json())
+    .then(r => {
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        return r.json();
+    })
     .then(data => {
         isTicketChatPollInFlight = false;
         if (isSendingStaffMsg) return;
-        if (data.success && Array.isArray(data.messages)) {
-            // Handle clearing if conversation was wiped
+        if (data && data.success && Array.isArray(data.messages)) {
+            const totalCount = (typeof data.total_count === 'number') ? data.total_count : null;
             const thread = document.getElementById('staffChatThread');
-            if (thread && data.messages.length === 0 && knownStaffMsgIds.size > 0) {
+            const countEl = document.getElementById('floatingChatMsgCount');
+
+            // Handle clearing if conversation was wiped
+            if (thread && ((totalCount !== null && totalCount === 0) || (totalCount === null && data.messages.length === 0 && maxId === 0)) && knownStaffMsgIds.size > 0) {
                 thread.innerHTML = `
                     <div id="emptyStaffChatPlaceholder" class="text-center py-4 my-auto" style="color:#8899AA; font-size:0.82rem;">
-                        <div style="font-size:1.5rem; margin-bottom:0.3rem;">💬</div>
+                        <div style="font-size:1.5rem; margin-bottom:0.3rem;"><i class="bi bi-chat-dots"></i></div>
                         Conversation history deleted.<br>
                         Click <strong>Instant AI Reply</strong> or type a message below to greet or update the guest.
                     </div>
                 `;
                 knownStaffMsgIds.clear();
+                if (countEl) countEl.textContent = '0';
                 return;
             }
 
@@ -1592,8 +1614,9 @@ function pollStaffTicketMessages() {
                     }
                 }
             });
-            const countEl = document.getElementById('floatingChatMsgCount');
-            if (countEl) countEl.textContent = orderedMessages.length;
+            if (countEl) {
+                countEl.textContent = totalCount !== null ? totalCount : knownStaffMsgIds.size;
+            }
 
             if (hasNewGuestMsg) {
                 if (typeof playStaffAlertChime === 'function') {
@@ -1642,13 +1665,15 @@ function pollStaffTicketMessages() {
     });
 }
 
-// Start polling ticket messages every 4 seconds + instant sync when switching back to tab
-setInterval(pollStaffTicketMessages, 4000);
-document.addEventListener('visibilitychange', () => {
-    if (!document.hidden) pollStaffTicketMessages();
-});
-window.addEventListener('focus', pollStaffTicketMessages);
-document.addEventListener('DOMContentLoaded', scrollStaffChatToBottom);
+// Start polling ticket messages ONLY for Front Office users who have the live chat widget
+if (document.getElementById('staffChatThread')) {
+    setInterval(pollStaffTicketMessages, 4000);
+    document.addEventListener('visibilitychange', () => {
+        if (!document.hidden) pollStaffTicketMessages();
+    });
+    window.addEventListener('focus', pollStaffTicketMessages);
+    document.addEventListener('DOMContentLoaded', scrollStaffChatToBottom);
+}
 
 // ── Workflow Status Confirmation Warning Handler ──
 let statusConfirmed = false;
@@ -1700,7 +1725,7 @@ function handleStatusFormSubmit(e) {
 
     if (newStatus === 'closed') {
         if (titleEl) titleEl.textContent = 'Warning: Closing Service Ticket';
-        if (iconEl) iconEl.textContent = '🔒';
+        if (iconEl) { iconEl.className = 'bi bi-lock-fill text-danger'; iconEl.textContent = ''; }
         if (msgEl) msgEl.innerHTML = '<strong>Caution:</strong> Closing this ticket finalizes guest concern resolution and <strong>immediately terminates the two-way live chat session</strong>. Regular staff cannot re-open a closed ticket. Are you sure you wish to close this ticket?';
         if (impactEl) impactEl.textContent = 'Guest will see "Ticket Closed" and chat will be archived.';
         if (confirmBtn) {
@@ -1709,7 +1734,7 @@ function handleStatusFormSubmit(e) {
         }
     } else if (newStatus === 'resolved') {
         if (titleEl) titleEl.textContent = 'Confirm Ticket Resolution';
-        if (iconEl) iconEl.textContent = '✅';
+        if (iconEl) { iconEl.className = 'bi bi-check-circle-fill text-success'; iconEl.textContent = ''; }
         if (msgEl) msgEl.innerHTML = 'Mark this request as <strong>Resolved</strong>? This signals hotel operations that technician or housekeeping work is complete.';
         if (impactEl) impactEl.textContent = 'Guest timeline advances to the 100% Resolved milestone.';
         if (confirmBtn) {
@@ -1718,7 +1743,7 @@ function handleStatusFormSubmit(e) {
         }
     } else if (curStatus === 'closed') {
         if (titleEl) titleEl.textContent = 'Admin Authorization: Re-open Ticket';
-        if (iconEl) iconEl.textContent = '🔓';
+        if (iconEl) { iconEl.className = 'bi bi-unlock-fill text-warning'; iconEl.textContent = ''; }
         if (msgEl) msgEl.innerHTML = 'You are about to <strong>re-open a closed ticket</strong>. This will restore it to the active operations queue and re-enable two-way guest communication.';
         if (impactEl) impactEl.textContent = 'Ticket will re-appear in staff queues and guest live chat will be restored.';
         if (confirmBtn) {
@@ -1727,7 +1752,7 @@ function handleStatusFormSubmit(e) {
         }
     } else {
         if (titleEl) titleEl.textContent = 'Confirm Status Update';
-        if (iconEl) iconEl.textContent = '⚡';
+        if (iconEl) { iconEl.className = 'bi bi-lightning-charge-fill text-warning'; iconEl.textContent = ''; }
         if (msgEl) msgEl.innerHTML = `Transition ticket status to <strong>${newStatus.replace('_', ' ')}</strong>?`;
         if (impactEl) impactEl.textContent = 'Live guest portal will reflect this new milestone instantly.';
         if (confirmBtn) {

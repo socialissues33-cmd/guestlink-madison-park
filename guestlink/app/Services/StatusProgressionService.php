@@ -128,28 +128,43 @@ class StatusProgressionService
         $requestsAdvanced = 0;
 
         try {
-            // 0. Auto-complete any waiting Food Orders past 24 hours (prevents stale 10d+ READY/PENDING tickets)
+            // 0. Handle stale Food Orders waiting past 24 hours:
+            //    - Unconfirmed 'pending' orders are auto-cancelled (never wrongly billed to room folio).
+            //    - Kitchen-accepted ('confirmed', 'preparing', 'ready') orders are auto-completed as delivered.
             $expiredOrders = FoodOrder::whereIn('status', ['pending', 'confirmed', 'preparing', 'ready'])
                 ->where('updated_at', '<=', $autoCompleteCutoff)
                 ->get();
 
             foreach ($expiredOrders as $order) {
-                // Respect future scheduled orders — only auto-complete once 24h past scheduled_for as well
+                // Respect future scheduled orders — only auto-finalize once 24h past scheduled_for as well
                 if ($order->scheduled_for && $order->scheduled_for->gt($autoCompleteCutoff)) {
                     continue;
                 }
                 $from = $order->status;
-                DB::transaction(function () use ($order, $from) {
-                    $order->update(['status' => 'delivered']);
+                $targetStatus = ($from === 'pending') ? 'cancelled' : 'delivered';
+                $targetNote = ($from === 'pending')
+                    ? 'Auto-cancelled after 24 hours without kitchen confirmation.'
+                    : 'Auto-completed (Delivered) after waiting past 24 hours.';
+
+                $advanced = DB::transaction(function () use ($order, $from, $targetStatus, $targetNote) {
+                    $affected = FoodOrder::where('id', $order->id)
+                        ->where('status', $from)
+                        ->update(['status' => $targetStatus, 'updated_at' => now()]);
+                    if ($affected !== 1) {
+                        return false;
+                    }
                     FoodOrderStatusLog::create([
                         'food_order_id' => $order->id,
                         'from_status'   => $from,
-                        'to_status'     => 'delivered',
-                        'notes'         => 'Auto-completed (Delivered) after waiting past 24 hours.',
+                        'to_status'     => $targetStatus,
+                        'notes'         => $targetNote,
                         'changed_by'    => null,
                     ]);
+                    return true;
                 });
-                $ordersAdvanced++;
+                if ($advanced) {
+                    $ordersAdvanced++;
+                }
             }
 
             // 1. Auto-advance Food Orders (pending -> confirmed -> preparing -> ready; stays ready until confirmed or 24h timeout)
@@ -174,8 +189,13 @@ class StatusProgressionService
                     continue;
                 }
 
-                DB::transaction(function () use ($order, $from, $to, $minutes) {
-                    $order->update(['status' => $to]);
+                $advanced = DB::transaction(function () use ($order, $from, $to, $minutes) {
+                    $affected = FoodOrder::where('id', $order->id)
+                        ->where('status', $from)
+                        ->update(['status' => $to, 'updated_at' => now()]);
+                    if ($affected !== 1) {
+                        return false;
+                    }
                     FoodOrderStatusLog::create([
                         'food_order_id' => $order->id,
                         'from_status'   => $from,
@@ -183,8 +203,11 @@ class StatusProgressionService
                         'notes'         => "Auto-progressed after {$minutes}-minute standard duration. Manual confirmation required to complete delivery.",
                         'changed_by'    => null,
                     ]);
+                    return true;
                 });
-                $ordersAdvanced++;
+                if ($advanced) {
+                    $ordersAdvanced++;
+                }
             }
 
             // 2. Auto-advance Service/Maintenance Requests (pending -> assigned -> in_progress; NEVER auto-resolved/closed)
@@ -209,8 +232,13 @@ class StatusProgressionService
                     continue;
                 }
 
-                DB::transaction(function () use ($req, $from, $to, $minutes) {
-                    $req->update(['status' => $to]);
+                $advanced = DB::transaction(function () use ($req, $from, $to, $minutes) {
+                    $affected = ServiceRequest::where('id', $req->id)
+                        ->where('status', $from)
+                        ->update(['status' => $to, 'updated_at' => now()]);
+                    if ($affected !== 1) {
+                        return false;
+                    }
                     RequestStatusLog::create([
                         'service_request_id' => $req->id,
                         'from_status'        => $from,
@@ -218,8 +246,11 @@ class StatusProgressionService
                         'notes'              => "Auto-progressed after {$minutes}-minute standard duration. Manual staff confirmation required to complete.",
                         'changed_by'         => null,
                     ]);
+                    return true;
                 });
-                $requestsAdvanced++;
+                if ($advanced) {
+                    $requestsAdvanced++;
+                }
             }
         } catch (\Throwable $e) {
             Log::warning('StatusProgressionService::runAutoProgression failed: ' . $e->getMessage());

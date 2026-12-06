@@ -49,14 +49,14 @@ class AuthenticatedSessionController extends Controller
         // Resolve user safely by exact email, exact username, or strict alphanumeric email prefix
         $userQuery = \App\Models\User::where(function ($q) use ($loginInput) {
             $q->whereRaw('LOWER(email) = ?', [$loginInput])
-              ->orWhereRaw('LOWER(COALESCE(username, "")) = ?', [$loginInput]);
+              ->orWhereRaw("LOWER(COALESCE(username, '')) = ?", [$loginInput]);
 
             if (!str_contains($loginInput, '@') && preg_match('/^[a-z0-9._-]+$/', $loginInput)) {
                 $escapedPrefix = addcslashes($loginInput, '%_\\');
                 $q->orWhereRaw("LOWER(email) LIKE ? ESCAPE '\\'", [$escapedPrefix . '@%']);
             }
         })->orderByRaw(
-            'CASE WHEN LOWER(email) = ? OR LOWER(COALESCE(username, "")) = ? THEN 0 ELSE 1 END',
+            "CASE WHEN LOWER(email) = ? OR LOWER(COALESCE(username, '')) = ? THEN 0 ELSE 1 END",
             [$loginInput, $loginInput]
         );
 

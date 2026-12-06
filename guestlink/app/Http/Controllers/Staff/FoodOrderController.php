@@ -124,16 +124,18 @@ class FoodOrderController extends Controller
             'notes'  => 'nullable|string|max:500',
         ]);
 
-        $oldStatus = $foodOrder->status;
         $newStatus = $validated['status'];
 
-        // Strict Forward-Only & Terminal-Lock Policy (cannot move backwards or reopen delivered/cancelled orders)
-        $check = \App\Services\StatusProgressionService::canTransitionFoodOrder($oldStatus, $newStatus);
-        if (!$check['allowed']) {
-            return back()->with('error', $check['error']);
-        }
+        $txError = \Illuminate\Support\Facades\DB::transaction(function () use ($foodOrder, $newStatus, $validated) {
+            $foodOrder->refresh();
+            $oldStatus = $foodOrder->status;
 
-        \Illuminate\Support\Facades\DB::transaction(function () use ($foodOrder, $oldStatus, $newStatus, $validated) {
+            // Strict Forward-Only & Terminal-Lock Policy (verified atomically inside write transaction)
+            $check = \App\Services\StatusProgressionService::canTransitionFoodOrder($oldStatus, $newStatus);
+            if (!$check['allowed']) {
+                return $check['error'];
+            }
+
             $foodOrder->update([
                 'status'       => $newStatus,
                 'processed_by' => auth()->id(),
@@ -157,7 +159,13 @@ class FoodOrderController extends Controller
                     'changed_by'    => auth()->id(),
                 ]);
             }
+
+            return null;
         });
+
+        if ($txError !== null) {
+            return back()->with('error', $txError);
+        }
 
         $msg = $newStatus === 'delivered'
             ? 'Order marked as Delivered & Completed (permanently locked).'

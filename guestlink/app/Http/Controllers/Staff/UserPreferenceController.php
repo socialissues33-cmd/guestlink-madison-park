@@ -34,33 +34,23 @@ class UserPreferenceController extends Controller
         }
 
         if (array_key_exists('bot_auto_reply_enabled', $validated)) {
-            // Kitchen-only accounts do not manage guest request AI bot settings
-            if ($user->hasRole('restaurant') && !$user->hasAnyRole(['admin', 'owner', 'front_desk'])) {
+            // Only Front Office / Admin / Owner accounts manage guest live-chat Madi AI bot settings
+            if ($user->roles()->exists() && !$user->hasAnyRole(['admin', 'owner', 'front_desk'])) {
                 return response()->json([
                     'success' => false,
-                    'error'   => 'Kitchen accounts do not manage Madi AI chat bot settings.',
-                    'message' => 'Kitchen accounts do not manage Madi AI chat bot settings.',
+                    'error'   => 'Madi AI chat bot settings are restricted to Front Office and Admin accounts.',
+                    'message' => 'Madi AI chat bot settings are restricted to Front Office and Admin accounts.',
                 ], 403);
             }
 
             $enabled = (bool) $validated['bot_auto_reply_enabled'];
             $updates['bot_auto_reply_enabled'] = $enabled;
 
-            if ($user->hasAnyRole(['admin', 'owner', 'front_desk'])) {
-                \Illuminate\Support\Facades\Cache::forever('guestlink_hotel_bot_auto_reply', $enabled);
-            }
+            \Illuminate\Support\Facades\Cache::forever('guestlink_hotel_bot_auto_reply', $enabled);
 
             // Apply immediately to active open guest tickets so turning OFF silences the bot right away
-            $ticketQuery = ServiceRequest::whereNotIn('status', ['resolved', 'closed']);
-            if ($user->hasAnyRole(['maintenance', 'maintenance_supervisor']) && !$user->hasAnyRole(['admin', 'owner', 'front_desk'])) {
-                $ticketQuery->where(function ($q) {
-                    $q->where('type', 'maintenance')
-                      ->orWhereRaw("LOWER(COALESCE(department, '')) IN ('maintenance', 'engineering')");
-                });
-            } elseif ($user->hasRole('housekeeping') && !$user->hasAnyRole(['admin', 'owner', 'front_desk'])) {
-                $ticketQuery->whereRaw("LOWER(COALESCE(department, '')) = 'housekeeping'");
-            }
-            $updatedTickets = $ticketQuery->update(['auto_reply_bot' => $enabled]);
+            $updatedTickets = ServiceRequest::whereNotIn('status', ['resolved', 'closed'])
+                ->update(['auto_reply_bot' => $enabled]);
         }
 
         if (!empty($updates)) {

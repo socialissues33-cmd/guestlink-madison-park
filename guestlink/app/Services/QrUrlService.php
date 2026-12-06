@@ -8,6 +8,14 @@ use SimpleSoftwareIO\QrCode\Facades\QrCode;
 
 class QrUrlService
 {
+    /** Per-request memoized host/tunnel/LAN detection to avoid repeated disk/DNS lookups on batch QR sheets. */
+    private static ?array $memoHostContext = null;
+
+    private static function escapeWifiField(string $value): string
+    {
+        return str_replace(['\\', ';', ',', '"', ':'], ['\\\\', '\\;', '\\,', '\\"', '\\:'], $value);
+    }
+
     /**
      * Get current hotel-wide Wi-Fi configuration & auto-connect QR SVGs.
      * Supports periodic Wi-Fi reset/cleanup while keeping guest experience 100% scan-only (no manual voucher typing).
@@ -32,9 +40,11 @@ class QrUrlService
         $customLanIp = trim((string) ($saved['custom_lan_ip'] ?? ''));
         $lastResetAt = $saved['last_reset_at'] ?? now()->startOfDay()->toDateTimeString();
 
+        $escapedSsid = self::escapeWifiField($wifiSsid);
+        $escapedPass = self::escapeWifiField($wifiPassword);
         $wifiPayload = $wifiPassword !== ''
-            ? "WIFI:T:WPA;S:{$wifiSsid};P:{$wifiPassword};;"
-            : "WIFI:T:nopass;S:{$wifiSsid};;";
+            ? "WIFI:T:WPA;S:{$escapedSsid};P:{$escapedPass};;"
+            : "WIFI:T:nopass;S:{$escapedSsid};;";
 
         $wifiQr = Cache::remember('qr_svg_wifi320_' . md5($wifiPayload), 3600, function () use ($wifiPayload) {
             return (string) QrCode::format('svg')
@@ -73,7 +83,8 @@ class QrUrlService
             'last_reset_at' => now()->toDateTimeString(),
         ];
 
-        @file_put_contents(storage_path('app/hotel_wifi.json'), json_encode($data, JSON_PRETTY_PRINT));
+        @file_put_contents(storage_path('app/hotel_wifi.json'), json_encode($data, JSON_PRETTY_PRINT), LOCK_EX);
+        self::$memoHostContext = null;
 
         return self::getWifiConfig();
     }
@@ -100,75 +111,89 @@ class QrUrlService
         $currentHost = rtrim(request()->getSchemeAndHttpHost(), '/');
         $reqHostName = strtolower((string) request()->getHost());
 
-        $isPrivateOrLocalHost = in_array($reqHostName, ['', 'localhost', '127.0.0.1', '::1'], true)
-            || str_ends_with($reqHostName, '.trycloudflare.com')
-            || (bool) preg_match('/^(10\.|192\.168\.|172\.(1[6-9]|2[0-9]|3[0-1])\.)/', $reqHostName);
+        if (self::$memoHostContext === null || (self::$memoHostContext['host_key'] ?? '') !== $currentHost) {
+            $isPrivateOrLocalHost = in_array($reqHostName, ['', 'localhost', '127.0.0.1', '::1'], true)
+                || str_ends_with($reqHostName, '.trycloudflare.com')
+                || (bool) preg_match('/^(10\.|192\.168\.|172\.(1[6-9]|2[0-9]|3[0-1])\.)/', $reqHostName);
 
-        $isCloudDomain = !$isPrivateOrLocalHost;
+            $isCloudDomain = !$isPrivateOrLocalHost;
 
-        if ($isCloudDomain) {
-            // Deployed on a real 24/7 cloud host (Render, Railway, Fly.io, Hostinger, etc.)
-            $tunnelHost = $currentHost;
-            $hasTunnel = true;
-        } else {
-            $configuredTunnel = config('services.guestlink.cloudflare_tunnel_url', '');
-
-            // Auto-detect live Cloudflare URL from possible log paths
-            $tunnelLogCandidates = [
-                storage_path('tunnel.log'),
-                base_path('../tools/tunnel.log'),
-                base_path('storage/tunnel.log'),
-                storage_path('logs/tunnel.log'),
-            ];
-            foreach ($tunnelLogCandidates as $logFile) {
-                if (file_exists($logFile)) {
-                    $logData = @file_get_contents($logFile);
-                    if ($logData && preg_match('/https:\/\/[a-zA-Z0-9-]+\.trycloudflare\.com/', $logData, $tMatches)) {
-                        $configuredTunnel = $tMatches[0];
-                        break;
-                    }
-                }
-            }
-
-            // Determine Public Tunnel Host
-            if (!empty($configuredTunnel)) {
-                $tunnelHost = rtrim($configuredTunnel, '/');
-                $hasTunnel = true;
-            } elseif (!in_array($reqHostName, ['', 'localhost', '127.0.0.1', '::1'], true)) {
+            if ($isCloudDomain) {
                 $tunnelHost = $currentHost;
                 $hasTunnel = true;
             } else {
-                $tunnelHost = null;
-                $hasTunnel = false;
-            }
-        }
-
-        $wifiData = self::getWifiConfig();
-
-        // Determine Local Wi-Fi / Hotspot IP (prefer customLanIp or real Wi-Fi/Hotspot subnet over VirtualBox 192.168.56.1 or loopback)
-        $lanHost = !empty($wifiData['customLanIp']) ? $wifiData['customLanIp'] : config('services.guestlink.local_lan_ip', '');
-        if (empty($lanHost)) {
-            $reqHost = request()->getHost();
-            if ($reqHost && !in_array($reqHost, ['localhost', '127.0.0.1']) && !str_ends_with($reqHost, '.trycloudflare.com')) {
-                $lanHost = $reqHost;
-            } else {
-                $candidates = @gethostbynamel(gethostname()) ?: [];
-                foreach ($candidates as $ip) {
-                    if ($ip !== '127.0.0.1' && !str_starts_with($ip, '169.254.') && $ip !== '192.168.56.1') {
-                        $lanHost = $ip;
-                        break;
+                $configuredTunnel = config('services.guestlink.cloudflare_tunnel_url', '');
+                $tunnelLogCandidates = [
+                    storage_path('tunnel.log'),
+                    base_path('../tools/tunnel.log'),
+                    base_path('storage/tunnel.log'),
+                    storage_path('logs/tunnel.log'),
+                ];
+                foreach ($tunnelLogCandidates as $logFile) {
+                    if (file_exists($logFile)) {
+                        $logData = @file_get_contents($logFile);
+                        if ($logData && preg_match('/https:\/\/[a-zA-Z0-9-]+\.trycloudflare\.com/', $logData, $tMatches)) {
+                            $configuredTunnel = $tMatches[0];
+                            break;
+                        }
                     }
                 }
-                if (empty($lanHost)) {
-                    $fallbackIp = gethostbyname(gethostname());
-                    $lanHost = ($fallbackIp && $fallbackIp !== '127.0.0.1' && !str_starts_with($fallbackIp, '169.254.'))
-                        ? $fallbackIp
-                        : '192.168.254.147';
+
+                if (!empty($configuredTunnel)) {
+                    $tunnelHost = rtrim($configuredTunnel, '/');
+                    $hasTunnel = true;
+                } elseif (!in_array($reqHostName, ['', 'localhost', '127.0.0.1', '::1'], true)) {
+                    $tunnelHost = $currentHost;
+                    $hasTunnel = true;
+                } else {
+                    $tunnelHost = null;
+                    $hasTunnel = false;
                 }
             }
+
+            $wifiData = self::getWifiConfig();
+
+            $lanHost = !empty($wifiData['customLanIp']) ? $wifiData['customLanIp'] : config('services.guestlink.local_lan_ip', '');
+            if (empty($lanHost)) {
+                $reqHost = request()->getHost();
+                if ($reqHost && !in_array($reqHost, ['localhost', '127.0.0.1']) && !str_ends_with($reqHost, '.trycloudflare.com')) {
+                    $lanHost = $reqHost;
+                } else {
+                    $candidates = @gethostbynamel(gethostname()) ?: [];
+                    foreach ($candidates as $ip) {
+                        if ($ip !== '127.0.0.1' && !str_starts_with($ip, '169.254.') && $ip !== '192.168.56.1') {
+                            $lanHost = $ip;
+                            break;
+                        }
+                    }
+                    if (empty($lanHost)) {
+                        $fallbackIp = gethostbyname(gethostname());
+                        $lanHost = ($fallbackIp && $fallbackIp !== '127.0.0.1' && !str_starts_with($fallbackIp, '169.254.'))
+                            ? $fallbackIp
+                            : '192.168.254.147';
+                    }
+                }
+            }
+            $port = request()->getPort();
+            $portSuffix = ($port && !in_array($port, [80, 443])) ? ":{$port}" : ':8000';
+
+            self::$memoHostContext = [
+                'host_key'      => $currentHost,
+                'isCloudDomain' => $isCloudDomain,
+                'tunnelHost'    => $tunnelHost,
+                'hasTunnel'     => $hasTunnel,
+                'wifiData'      => $wifiData,
+                'lanHost'       => $lanHost,
+                'portSuffix'    => $portSuffix,
+            ];
         }
-        $port = request()->getPort();
-        $portSuffix = ($port && !in_array($port, [80, 443])) ? ":{$port}" : ':8000';
+
+        $isCloudDomain = self::$memoHostContext['isCloudDomain'];
+        $tunnelHost    = self::$memoHostContext['tunnelHost'];
+        $hasTunnel     = self::$memoHostContext['hasTunnel'];
+        $wifiData      = self::$memoHostContext['wifiData'];
+        $lanHost       = self::$memoHostContext['lanHost'];
+        $portSuffix    = self::$memoHostContext['portSuffix'];
 
         $publicUrl = $tunnelHost ? "{$tunnelHost}/guest/{$room->qr_token}" : "http://{$lanHost}{$portSuffix}/guest/{$room->qr_token}";
         $localUrl = ($isCloudDomain && empty($wifiData['customLanIp']))

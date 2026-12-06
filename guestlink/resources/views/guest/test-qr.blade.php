@@ -487,7 +487,7 @@
 
         <div class="url-box">
             <span>SSID: <strong>{{ $wifiSsid }}</strong> &middot; Password: <strong>{{ $wifiPassword ?: 'Open (No Password)' }}</strong></span>
-            <button type="button" class="btn btn-sm btn-outline-light py-0 px-2" style="font-size:0.7rem; white-space:nowrap;" data-copy="{{ $wifiPassword }}" onclick="copyUrl(this.dataset.copy)">
+            <button type="button" class="btn btn-sm btn-outline-light py-0 px-2" style="font-size:0.7rem; white-space:nowrap;" data-copy="{{ $wifiPassword }}" onclick="copyUrl(this.dataset.copy, 'Wi-Fi Password')">
                 <i class="bi bi-copy me-1"></i> Copy Pass
             </button>
         </div>
@@ -541,13 +541,15 @@ function switchQr(type) {
     if (btnWifi) btnWifi.classList.toggle('active', type === 'wifi');
 }
 
-function copyUrl(text) {
-    if (navigator.clipboard) {
+function copyUrl(text, label = 'Guest Portal URL') {
+    if (navigator.clipboard && window.isSecureContext) {
         navigator.clipboard.writeText(text).then(() => {
-            alert('Guest Portal URL copied to clipboard!\n' + text);
+            alert(label + ' copied to clipboard!\n' + text);
+        }).catch(() => {
+            prompt('Copy ' + label + ':', text);
         });
     } else {
-        prompt('Copy Guest Portal URL:', text);
+        prompt('Copy ' + label + ':', text);
     }
 }
 </script>

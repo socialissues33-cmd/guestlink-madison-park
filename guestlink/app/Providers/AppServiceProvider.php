@@ -3,9 +3,10 @@
 namespace App\Providers;
 
 use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Database\Events\ConnectionEstablished;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\Paginator;
-use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
@@ -27,15 +28,20 @@ class AppServiceProvider extends ServiceProvider
         // Use Bootstrap 5 pagination globally with our custom dark-theme template
         Paginator::useBootstrapFive();
 
-        // Tune SQLite in-memory cache & temp store for fast concurrent reads/writes
-        if (config('database.default') === 'sqlite') {
-            try {
-                DB::statement('PRAGMA temp_store = MEMORY');
-                DB::statement('PRAGMA cache_size = -16000');
-            } catch (\Throwable $e) {
-                // Ignore if SQLite connection is not yet initialized (e.g. build/install)
+        // Lazily tune SQLite PRAGMAs only when a SQLite connection is actually established
+        // (avoids opening SQLite on /up healthchecks and keeps per-worker RAM lean for 512MB cloud containers)
+        Event::listen(ConnectionEstablished::class, function (ConnectionEstablished $event) {
+            if ($event->connection->getDriverName() !== 'sqlite') {
+                return;
             }
-        }
+            try {
+                $event->connection->statement('PRAGMA temp_store = MEMORY');
+                $event->connection->statement('PRAGMA cache_size = -4000');
+                $event->connection->statement('PRAGMA mmap_size = 33554432');
+            } catch (\Throwable $e) {
+                // Ignore if SQLite connection is read-only or not yet initialized
+            }
+        });
 
         // Smart per-room / per-user Rate Limiters so multiple phones sharing a
         // hotel Wi-Fi, phone hotspot, or Cloudflare Tunnel IP never collide into 429 errors.

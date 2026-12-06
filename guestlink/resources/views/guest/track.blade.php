@@ -858,12 +858,17 @@
                             <span>New Request</span>
                         </a>
                         <button type="button"
-                                onclick="const f=document.getElementById('refLookupForm'); const inp=document.getElementById('refSearchInput'); if(f){f.classList.remove('hidden');} if(inp){inp.focus(); inp.select();}"
+                                onclick="const f=document.getElementById('notFoundRefForm'); const inp=document.getElementById('notFoundRefInput'); if(f){f.classList.remove('hidden');} if(inp){inp.focus(); inp.select();}"
                                 class="mp-btn-ghost !min-h-[38px] !px-3 !py-1.5 !text-xs cursor-pointer">
                             <i class="bi bi-search"></i>
                             <span>Try Another Ref</span>
                         </button>
                     </div>
+                    <form id="notFoundRefForm" action="{{ route('guest.track', $token) }}" method="GET" class="hidden pt-2 flex gap-2">
+                        <input type="text" id="notFoundRefInput" name="ref" placeholder="e.g. REQ-XXXXXX or ORD-XXXXXX"
+                               class="mp-input flex-1 !py-2 !px-3 !text-xs uppercase font-mono" required>
+                        <button type="submit" class="mp-btn !min-h-[36px] !px-3.5 !py-1.5 !text-xs">Find</button>
+                    </form>
                 </div>
             </div>
             @endif
@@ -1278,16 +1283,42 @@ function pollGuestStatus() {
             }
         }
 
+        if (data.live_notification && typeof showGuestToast === 'function') {
+            showGuestToast(data.live_notification);
+        }
+
         if (data.recent_requests) {
+            const reqPctMap = { pending: 25, assigned: 50, in_progress: 75, resolved: 100, closed: 100 };
             data.recent_requests.forEach(r => {
-                const el = document.querySelector(`[data-recent-req="${r.reference_number}"] .recent-status-badge`);
-                if (el) el.textContent = r.status_label;
+                const safeRef = (window.CSS && typeof CSS.escape === 'function') ? CSS.escape(String(r.reference_number || '')) : String(r.reference_number || '').replace(/"/g, '\\"');
+                const card = document.querySelector(`[data-recent-req="${safeRef}"]`);
+                if (!card) return;
+                const el = card.querySelector('.recent-status-badge');
+                if (el) {
+                    el.textContent = r.status_label;
+                    el.classList.toggle('is-done', ['resolved', 'closed'].includes(r.status));
+                }
+                const bar = card.querySelector('.track-mini-bar > span');
+                if (bar && reqPctMap[r.status] !== undefined) {
+                    bar.style.width = reqPctMap[r.status] + '%';
+                }
             });
         }
         if (data.recent_orders) {
+            const ordPctMap = { pending: 20, confirmed: 40, preparing: 65, ready: 85, delivered: 100, cancelled: 100 };
             data.recent_orders.forEach(o => {
-                const el = document.querySelector(`[data-recent-ord="${o.reference_number}"] .recent-status-badge`);
-                if (el) el.textContent = o.status_label;
+                const safeRef = (window.CSS && typeof CSS.escape === 'function') ? CSS.escape(String(o.reference_number || '')) : String(o.reference_number || '').replace(/"/g, '\\"');
+                const card = document.querySelector(`[data-recent-ord="${safeRef}"]`);
+                if (!card) return;
+                const el = card.querySelector('.recent-status-badge');
+                if (el) {
+                    el.textContent = o.status_label;
+                    el.classList.toggle('is-done', ['delivered', 'cancelled'].includes(o.status));
+                }
+                const bar = card.querySelector('.track-mini-bar > span');
+                if (bar && ordPctMap[o.status] !== undefined) {
+                    bar.style.width = ordPctMap[o.status] + '%';
+                }
             });
         }
     })
@@ -1296,15 +1327,35 @@ function pollGuestStatus() {
     });
 }
 
+function getHighestKnownGuestMsgId() {
+    let maxId = 0;
+    if (typeof knownGuestMsgIds !== 'undefined') {
+        knownGuestMsgIds.forEach(id => {
+            const n = Number(id);
+            if (Number.isFinite(n) && n > maxId) maxId = n;
+        });
+    }
+    return maxId;
+}
+
 let isGuestMsgPollInFlight = false;
 function pollGuestTicketMessages() {
     if (document.hidden || isSendingGuestMsg || isGuestMsgPollInFlight) return;
-    // Only poll dedicated chat endpoint while Desk Chat tab is active (status poll already handles background updates)
+    // Only poll dedicated chat endpoint while Desk Chat tab or collapsible Master-List chat is open
     const chatPanel = document.getElementById('trackPanel-chat');
-    if (chatPanel && chatPanel.classList.contains('hidden')) return;
+    const listDetails = document.getElementById('listDeskChatToggle');
+    if (chatPanel) {
+        if (chatPanel.classList.contains('hidden')) return;
+    } else if (listDetails) {
+        if (!listDetails.open) return;
+    } else {
+        return;
+    }
 
-    const url = getGuestMessageStoreUrl();
-    if (!url) return;
+    const baseUrl = getGuestMessageStoreUrl();
+    if (!baseUrl) return;
+    const maxId = getHighestKnownGuestMsgId();
+    const url = maxId > 0 ? `${baseUrl}?since_id=${maxId}` : baseUrl;
 
     isGuestMsgPollInFlight = true;
     fetch(url, {

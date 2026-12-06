@@ -30,6 +30,15 @@
         border-color: var(--mp-gold-bright);
         background: rgba(201, 162, 74, 0.05);
     }
+    html[data-theme="light"] body .mp-viewfinder {
+        background: #F8F9FA !important;
+        border: 1.5px dashed rgba(154, 108, 17, 0.42) !important;
+    }
+    html[data-theme="light"] body .mp-viewfinder:hover,
+    html[data-theme="light"] body .mp-viewfinder.is-drag {
+        background: #FFFDF7 !important;
+        border-color: #9A6C11 !important;
+    }
 </style>
 @endpush
 
@@ -561,9 +570,9 @@ async function analyzePhotoWithAI(file) {
                     break;
                 }
             }
-            if (!matched) {
+            if (!matched && Number.isInteger(Number(data.category_id)) && Number(data.category_id) > 0) {
                 const arrangedOpt = document.createElement('option');
-                arrangedOpt.value = data.category_id || data.category;
+                arrangedOpt.value = String(Number(data.category_id));
                 arrangedOpt.setAttribute('data-name', searchCat);
                 arrangedOpt.textContent = `${data.category} (AI Classified)`;
                 catSelect.appendChild(arrangedOpt);

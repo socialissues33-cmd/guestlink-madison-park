@@ -95,15 +95,26 @@
         }
     }
 
+    function isSkippedNode(el) {
+        if (!el || el.nodeType !== 1) return false;
+        if (SKIP[el.nodeName]) return true;
+        if (el.id === 'clockTime' || el.id === 'clockTimeMobile' || el.id === 'clockDate') return true;
+        if (el.closest && el.closest('svg, [data-keep-emoji], .topbar-telemetry')) return true;
+        return false;
+    }
+
     function walk(root) {
         if (!root) return;
         try {
-            if (root.nodeType === 3) { processText(root); return; }
-            if (root.nodeType !== 1 || SKIP[root.nodeName] || (root.closest && root.closest('svg'))) return;
+            if (root.nodeType === 3) {
+                if (!isSkippedNode(root.parentNode)) processText(root);
+                return;
+            }
+            if (root.nodeType !== 1 || isSkippedNode(root)) return;
             var w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
                 acceptNode: function (n) {
                     var p = n.parentNode;
-                    return (p && !SKIP[p.nodeName] && !(p.closest && p.closest('svg'))) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT;
+                    return (p && !isSkippedNode(p)) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT;
                 }
             });
             var list = [], n;
@@ -117,14 +128,24 @@
     function start() {
         try {
             walk(document.body);
-            new MutationObserver(function (muts) {
-                muts.forEach(function (mu) {
-                    try {
-                        if (mu.type === 'characterData') processText(mu.target);
-                        if (mu.addedNodes) mu.addedNodes.forEach(walk);
-                    } catch (err) {}
-                });
-            }).observe(document.body, { childList: true, subtree: true, characterData: true });
+            var isUpdating = false;
+            var obs = new MutationObserver(function (muts) {
+                if (isUpdating) return;
+                isUpdating = true;
+                try {
+                    muts.forEach(function (mu) {
+                        try {
+                            if (mu.type === 'characterData') {
+                                if (!isSkippedNode(mu.target && mu.target.parentNode)) processText(mu.target);
+                            }
+                            if (mu.addedNodes) mu.addedNodes.forEach(walk);
+                        } catch (err) {}
+                    });
+                } finally {
+                    isUpdating = false;
+                }
+            });
+            obs.observe(document.body, { childList: true, subtree: true, characterData: true });
         } catch (e) {}
     }
 

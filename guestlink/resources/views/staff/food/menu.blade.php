@@ -35,7 +35,7 @@
                     <td style="font-weight:600; font-size:0.85rem; color:#fff;">
                         <div class="d-flex align-items-center gap-2">
                             @if($item->image)
-                                <img src="{{ asset($item->image) }}" alt="{{ $item->name }}" style="width:40px; height:40px; object-fit:cover; border-radius:8px; border:1px solid rgba(201,168,76,0.3); flex-shrink:0;">
+                                <img src="{{ asset($item->image) }}" alt="{{ $item->name }}" loading="lazy" decoding="async" style="width:40px; height:40px; object-fit:cover; border-radius:8px; border:1px solid rgba(201,168,76,0.3); flex-shrink:0;">
                             @endif
                             <span>{{ $item->name }}</span>
                         </div>

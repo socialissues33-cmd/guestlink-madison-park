@@ -310,6 +310,9 @@ class GuestController extends Controller
                 return redirect()->route('guest.track', ['token' => $token, 'ref' => $serviceRequest->reference_number])
                     ->with('success', "Service request submitted! Reference: {$serviceRequest->reference_number}");
             } catch (\Throwable $e) {
+                if (!empty($photoPath) && file_exists(public_path($photoPath))) {
+                    @unlink(public_path($photoPath));
+                }
                 Log::error("Failed to store service request: " . $e->getMessage(), ['exception' => $e]);
                 return back()->withInput()->with('error', 'Unable to submit your service request right now. Please try again.');
             }
@@ -321,7 +324,7 @@ class GuestController extends Controller
             'type'             => 'service',
             'reference_number' => $mockRef,
             'guest_name'       => $validated['guest_name'] ?? 'Guest',
-            'description'      => $validated['description'],
+            'description'      => $validated['description'] ?? '',
             'created_at'       => now()->toDateTimeString(),
             'status'           => 'pending',
         ];
@@ -507,6 +510,9 @@ class GuestController extends Controller
                 return redirect()->route('guest.track', ['token' => $token, 'ref' => $serviceRequest->reference_number])
                     ->with('success', "Maintenance request submitted! Reference: {$serviceRequest->reference_number}");
             } catch (\Throwable $e) {
+                if (!empty($photoPath) && file_exists(public_path($photoPath))) {
+                    @unlink(public_path($photoPath));
+                }
                 Log::error("Failed to store maintenance request: " . $e->getMessage(), ['exception' => $e]);
                 return back()->withInput()->with('error', 'Unable to submit your maintenance request right now. Please try again or contact Front Desk.');
             }
@@ -518,7 +524,7 @@ class GuestController extends Controller
             'type'             => 'maintenance',
             'reference_number' => $mockRef,
             'guest_name'       => $validated['guest_name'] ?? 'Guest',
-            'description'      => $validated['description'],
+            'description'      => $validated['description'] ?? '',
             'photo_path'       => $photoPath,
             'created_at'       => now()->toDateTimeString(),
             'status'           => 'pending',
@@ -686,14 +692,21 @@ class GuestController extends Controller
                 ? now()->addDay()->toDateString()
                 : now()->toDateString();
             $rawTime = trim((string) ($validated['schedule_time'] ?? ''));
-            if (!preg_match('/^(\d{2}:\d{2})(?::\d{2})?$/', $rawTime, $tm)) {
+            if (!preg_match('/^([01]\d|2[0-3]):([0-5]\d)(?::[0-5]\d)?$/', $rawTime, $tm)) {
                 $msg = 'Please choose a valid meal time (6:00 AM – 11:00 PM) for your scheduled order.';
                 return $request->expectsJson()
                     ? response()->json(['success' => false, 'error' => $msg, 'message' => $msg], 422)
                     : back()->withInput()->with('error', $msg);
             }
-            $schedTime = $tm[1];
-            $parsed    = \Carbon\Carbon::createFromFormat('Y-m-d H:i', "{$schedDate} {$schedTime}");
+            $schedTime = "{$tm[1]}:{$tm[2]}";
+            try {
+                $parsed = \Carbon\Carbon::createFromFormat('Y-m-d H:i', "{$schedDate} {$schedTime}");
+            } catch (\Throwable $e) {
+                $msg = 'Please choose a valid meal time (6:00 AM – 11:00 PM) for your scheduled order.';
+                return $request->expectsJson()
+                    ? response()->json(['success' => false, 'error' => $msg, 'message' => $msg], 422)
+                    : back()->withInput()->with('error', $msg);
+            }
 
             $hourFloat = $parsed->hour + ($parsed->minute / 60);
             if ($hourFloat < 6.0 || $hourFloat > 23.0) {
@@ -716,23 +729,31 @@ class GuestController extends Controller
         if ($isLive) {
             try {
                 $order = DB::transaction(function () use ($validated, $room, $diningMode, $paymentMethod, $scheduledFor) {
-                    $foodItems = FoodItem::whereIn('id', collect($validated['items'])->pluck('id')->map(fn($id) => (int) $id))
+                    // Aggregate duplicate menu item IDs and re-verify availability atomically inside transaction
+                    $mergedQuantities = [];
+                    foreach ($validated['items'] as $item) {
+                        $itemId = (int) $item['id'];
+                        $mergedQuantities[$itemId] = min(20, ($mergedQuantities[$itemId] ?? 0) + (int) $item['quantity']);
+                    }
+
+                    $foodItems = FoodItem::whereIn('id', array_keys($mergedQuantities))
+                        ->where('is_available', true)
                         ->get()
                         ->keyBy('id');
 
                     $total = 0;
                     $orderItemsData = [];
 
-                    foreach ($validated['items'] as $item) {
-                        $foodItem = $foodItems->get((int) $item['id']);
-                        if (!$foodItem) {
+                    foreach ($mergedQuantities as $itemId => $qty) {
+                        $foodItem = $foodItems->get($itemId);
+                        if (!$foodItem || $qty < 1) {
                             continue;
                         }
-                        $subtotal = $foodItem->price * $item['quantity'];
+                        $subtotal = $foodItem->price * $qty;
                         $total += $subtotal;
                         $orderItemsData[] = [
                             'food_item_id' => $foodItem->id,
-                            'quantity'     => $item['quantity'],
+                            'quantity'     => $qty,
                             'unit_price'   => $foodItem->price,
                             'subtotal'     => $subtotal,
                         ];
@@ -1262,7 +1283,7 @@ class GuestController extends Controller
             // If tracking a specific ticket or food order (strictly scoped to this room & stay!)
             if (!empty($ref)) {
                 if (str_starts_with($ref, 'REQ-')) {
-                    $reqObj = ServiceRequest::with(['statusLogs', 'messages'])
+                    $reqObj = ServiceRequest::with(['category', 'statusLogs', 'messages'])
                         ->where('reference_number', $ref)
                         ->where('room_id', $room->id)
                         ->when($stayStart, fn($q) => $q->where('created_at', '>=', $stayStart))
@@ -1341,7 +1362,8 @@ class GuestController extends Controller
 
             // Fetch room's recent requests (for active badge counts and activity list)
             $stayStart = $room->checked_in_at;
-            $recentReqs = ServiceRequest::where('room_id', $room->id)
+            $recentReqs = ServiceRequest::with('category')
+                ->where('room_id', $room->id)
                 ->when($stayStart, fn($q) => $q->where('created_at', '>=', $stayStart))
                 ->latest()
                 ->take(5)
@@ -1372,14 +1394,16 @@ class GuestController extends Controller
                 ]);
 
             // Check if any status transition log occurred for this room within the last 15 seconds (excluding initial guest submission)
-            $recentReqLog = RequestStatusLog::whereNotNull('from_status')
+            $recentReqLog = RequestStatusLog::with('serviceRequest.category')
+                ->whereNotNull('from_status')
                 ->whereHas('serviceRequest', fn($q) => $q->where('room_id', $room->id)
                     ->when($stayStart, fn($sq) => $sq->where('created_at', '>=', $stayStart)))
                 ->where('created_at', '>=', now()->subSeconds(15))
                 ->latest()
                 ->first();
 
-            $recentOrdLog = FoodOrderStatusLog::whereNotNull('from_status')
+            $recentOrdLog = FoodOrderStatusLog::with('foodOrder')
+                ->whereNotNull('from_status')
                 ->whereHas('foodOrder', fn($q) => $q->where('room_id', $room->id)
                     ->when($stayStart, fn($sq) => $sq->where('created_at', '>=', $stayStart)))
                 ->where('created_at', '>=', now()->subSeconds(15))
@@ -1486,6 +1510,7 @@ class GuestController extends Controller
      */
     public function getTicketMessages(Request $request, string $token, string $ref)
     {
+        $ref = strtoupper(trim($ref));
         $room = $this->resolveRoom($token);
         $stayStart = ($room instanceof Room) ? $room->checked_in_at : null;
 
@@ -1540,10 +1565,13 @@ class GuestController extends Controller
             'created_at'     => $m->created_at ? $m->created_at->toIso8601String() : null,
         ]);
 
+        $totalCount = $serviceRequest->messages()->count();
+
         return response()->json([
             'success'          => true,
             'reference_number' => $serviceRequest->reference_number,
             'messages'         => $messages,
+            'total_count'      => $totalCount,
         ]);
     }
 
@@ -1552,6 +1580,7 @@ class GuestController extends Controller
      */
     public function sendTicketMessage(Request $request, string $token, string $ref)
     {
+        $ref = strtoupper(trim($ref));
         $room = $this->resolveRoom($token);
 
         $validated = $request->validate([
@@ -1702,13 +1731,19 @@ class GuestController extends Controller
                 }
             }
         } elseif ($serviceRequest->status !== 'closed') {
-            // Even when Live Bot is OFF, still refresh the AI Ticket Context Summary with new guest details
-            try {
-                $gemini = app(\App\Services\GeminiService::class);
-                $gemini->refreshTicketContextFromChat($serviceRequest, $msg->message);
-            } catch (\Throwable $e) {
-                \Illuminate\Support\Facades\Log::warning('AI context sync error: ' . $e->getMessage());
-            }
+            // Defer AI Ticket Context Summary refresh until after HTTP response finishes so guest chat stays instant
+            $srId = $serviceRequest->id;
+            $latestText = $msg->message;
+            app()->terminating(function () use ($srId, $latestText) {
+                try {
+                    $sr = ServiceRequest::find($srId);
+                    if ($sr && $sr->status !== 'closed') {
+                        app(\App\Services\GeminiService::class)->refreshTicketContextFromChat($sr, $latestText);
+                    }
+                } catch (\Throwable $e) {
+                    \Illuminate\Support\Facades\Log::warning('AI context sync error: ' . $e->getMessage());
+                }
+            });
         }
 
         return response()->json([
@@ -2229,11 +2264,11 @@ class GuestController extends Controller
             return back()->with('error', 'Order not found for your room.');
         }
 
-        if ($order->status !== 'pending') {
-            return back()->with('error', "Order {$order->reference_number} can no longer be cancelled because it is already {$order->status}.");
-        }
-
-        \Illuminate\Support\Facades\DB::transaction(function () use ($order) {
+        $txError = \Illuminate\Support\Facades\DB::transaction(function () use ($order) {
+            $order->refresh();
+            if ($order->status !== 'pending') {
+                return "Order {$order->reference_number} can no longer be cancelled because it is already {$order->status}.";
+            }
             $order->update(['status' => 'cancelled']);
             FoodOrderStatusLog::create([
                 'food_order_id' => $order->id,
@@ -2242,7 +2277,12 @@ class GuestController extends Controller
                 'notes'         => 'Cancelled by guest via In-Room QR Portal.',
                 'changed_by'    => null,
             ]);
+            return null;
         });
+
+        if ($txError !== null) {
+            return back()->with('error', $txError);
+        }
 
         return redirect()->route('guest.track', ['token' => $token, 'ref' => $order->reference_number])
             ->with('success', "Order {$order->reference_number} has been cancelled.");
@@ -2267,16 +2307,14 @@ class GuestController extends Controller
             return back()->with('error', 'Order not found for your room.');
         }
 
-        if ($order->status === 'delivered') {
-            return redirect()->route('guest.track', ['token' => $token, 'ref' => $order->reference_number])
-                ->with('success', "Order {$order->reference_number} is already marked as Completed.");
-        }
-
-        if ($order->status !== 'ready') {
-            return back()->with('error', 'You can confirm receipt once your order is Ready for delivery.');
-        }
-
-        \Illuminate\Support\Facades\DB::transaction(function () use ($order) {
+        $txResult = \Illuminate\Support\Facades\DB::transaction(function () use ($order) {
+            $order->refresh();
+            if ($order->status === 'delivered') {
+                return 'already_delivered';
+            }
+            if ($order->status !== 'ready') {
+                return 'not_ready';
+            }
             $order->update(['status' => 'delivered']);
             FoodOrderStatusLog::create([
                 'food_order_id' => $order->id,
@@ -2285,7 +2323,16 @@ class GuestController extends Controller
                 'notes'         => 'Guest confirmed order received & completed via In-Room QR Portal (locked).',
                 'changed_by'    => null,
             ]);
+            return 'ok';
         });
+
+        if ($txResult === 'already_delivered') {
+            return redirect()->route('guest.track', ['token' => $token, 'ref' => $order->reference_number])
+                ->with('success', "Order {$order->reference_number} is already marked as Completed.");
+        }
+        if ($txResult === 'not_ready') {
+            return back()->with('error', 'You can confirm receipt once your order is Ready for delivery.');
+        }
 
         return redirect()->route('guest.track', ['token' => $token, 'ref' => $order->reference_number])
             ->with('success', "Thank you! Order {$order->reference_number} is now Completed. Enjoy your meal!");
@@ -2310,13 +2357,12 @@ class GuestController extends Controller
             return back()->with('error', 'Request not found for your room.');
         }
 
-        if (!in_array($sr->status, ['pending', 'assigned'], true)) {
-            return back()->with('error', "Request {$sr->reference_number} can no longer be self-cancelled because it is already " . str_replace('_', ' ', $sr->status) . ".");
-        }
-
-        $oldStatus = $sr->status;
-
-        \Illuminate\Support\Facades\DB::transaction(function () use ($sr, $oldStatus) {
+        $txError = \Illuminate\Support\Facades\DB::transaction(function () use ($sr) {
+            $sr->refresh();
+            if (!in_array($sr->status, ['pending', 'assigned'], true)) {
+                return "Request {$sr->reference_number} can no longer be self-cancelled because it is already " . str_replace('_', ' ', $sr->status) . ".";
+            }
+            $oldStatus = $sr->status;
             $sr->update([
                 'status'         => 'closed',
                 'auto_reply_bot' => false,
@@ -2328,7 +2374,12 @@ class GuestController extends Controller
                 'notes'              => 'Cancelled by guest via In-Room QR Portal.',
                 'changed_by'         => null,
             ]);
+            return null;
         });
+
+        if ($txError !== null) {
+            return back()->with('error', $txError);
+        }
 
         return redirect()->route('guest.track', ['token' => $token, 'ref' => $sr->reference_number])
             ->with('success', "Request {$sr->reference_number} has been cancelled.");
@@ -2377,7 +2428,7 @@ class GuestController extends Controller
             'guest_feedback' => $validated['feedback'] ?? null,
         ]);
 
-        return redirect()->route('guest.track', ['token' => $token, 'ref' => $validated['ref']])
+        return redirect()->route('guest.track', ['token' => $token, 'ref' => $refCode])
             ->with('success', 'Thank you for rating your Madison Park Hotel experience.');
     }
 }

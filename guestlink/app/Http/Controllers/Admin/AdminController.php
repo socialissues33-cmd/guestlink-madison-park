@@ -39,9 +39,9 @@ class AdminController extends Controller
         $requestCounts = ServiceRequest::selectRaw("
             COUNT(*) as total,
             SUM(CASE WHEN status = 'pending' THEN 1 ELSE 0 END) as pending,
-            SUM(CASE WHEN LOWER(COALESCE(priority, '')) = 'urgent' AND status NOT IN ('resolved','closed') THEN 1 ELSE 0 END) as urgent_open,
-            SUM(CASE WHEN status IN ('resolved','closed') AND DATE(updated_at) = ? THEN 1 ELSE 0 END) as resolved_today
-        ", [now()->toDateString()])->first();
+            SUM(CASE WHEN priority = 'urgent' AND status NOT IN ('resolved','closed') THEN 1 ELSE 0 END) as urgent_open,
+            SUM(CASE WHEN status IN ('resolved','closed') AND updated_at >= ? THEN 1 ELSE 0 END) as resolved_today
+        ", [now()->startOfDay()->toDateTimeString()])->first();
 
         $orderCounts = FoodOrder::selectRaw("
             COUNT(*) as total,
@@ -67,6 +67,11 @@ class AdminController extends Controller
             ? (int) round(((int) ($aiCounts->accepted ?? 0) / $aiReviewed) * 100)
             : null;
 
+        $categoryCounts = RequestCategory::selectRaw("
+            COUNT(*) as total,
+            SUM(CASE WHEN is_active = 1 THEN 1 ELSE 0 END) as active
+        ")->first();
+
         $stats = [
             'total_rooms'           => (int) ($roomCounts->total ?? 0),
             'active_rooms'          => (int) ($roomCounts->active ?? 0),
@@ -84,8 +89,8 @@ class AdminController extends Controller
             'total_food_items'      => (int) ($menuCounts->total ?? 0),
             'available_food_items'  => (int) ($menuCounts->available ?? 0),
             'unavailable_food_items'=> (int) ($menuCounts->unavailable ?? 0),
-            'active_categories'     => RequestCategory::where('is_active', true)->count(),
-            'total_categories'      => RequestCategory::count(),
+            'active_categories'     => (int) ($categoryCounts->active ?? 0),
+            'total_categories'      => (int) ($categoryCounts->total ?? 0),
         ];
 
         // SQLite health telemetry
@@ -236,6 +241,11 @@ class AdminController extends Controller
             $escaped = str_replace("'", "''", str_replace('\\', '/', $snapshotPath));
             DB::statement("VACUUM INTO '{$escaped}'");
         } catch (\Throwable $e) {
+            try {
+                DB::statement('PRAGMA wal_checkpoint(TRUNCATE)');
+            } catch (\Throwable $cpErr) {
+                // Best-effort WAL flush before file copy fallback
+            }
             if (!@copy($dbPath, $snapshotPath)) {
                 return back()->with('error', 'Unable to create database backup snapshot.');
             }
@@ -280,22 +290,27 @@ class AdminController extends Controller
             'department' => 'nullable|string|max:100',
         ]);
 
-        $username = !empty($validated['username'])
+        $baseUsername = !empty($validated['username'])
             ? strtolower(trim($validated['username']))
             : (!empty($validated['email'])
                 ? strtolower(explode('@', $validated['email'])[0])
-                : \Illuminate\Support\Str::slug($validated['name'], '_') . '_' . rand(10, 99));
+                : (\Illuminate\Support\Str::slug($validated['name'], '_') ?: 'staff'));
 
-        if (User::where('username', $username)->exists()) {
-            $username .= '_' . rand(10, 99);
+        $username = $baseUsername;
+        $uAttempts = 0;
+        while (User::where('username', $username)->exists() && $uAttempts < 20) {
+            $username = $baseUsername . '_' . random_int(10, 999);
+            $uAttempts++;
         }
 
         $email = !empty($validated['email'])
             ? trim($validated['email'])
             : ($username . '@madisonpark.com');
 
-        if (User::where('email', $email)->exists()) {
-            $email = $username . '_' . rand(10, 99) . '@madisonpark.com';
+        $eAttempts = 0;
+        while (User::where('email', $email)->exists() && $eAttempts < 20) {
+            $email = $username . '_' . random_int(10, 999) . '@madisonpark.com';
+            $eAttempts++;
         }
 
         DB::transaction(function () use ($validated, $username, $email) {
@@ -361,13 +376,26 @@ class AdminController extends Controller
             }
         }
 
-        $username = !empty($validated['username'])
+        $baseUsername = !empty($validated['username'])
             ? strtolower(trim($validated['username']))
-            : ($user->username ?: (!empty($validated['email']) ? strtolower(explode('@', $validated['email'])[0]) : \Illuminate\Support\Str::slug($validated['name'], '_')));
+            : ($user->username ?: (!empty($validated['email']) ? strtolower(explode('@', $validated['email'])[0]) : (\Illuminate\Support\Str::slug($validated['name'], '_') ?: 'staff')));
+
+        $username = $baseUsername;
+        $uAttempts = 0;
+        while (User::where('username', $username)->where('id', '!=', $user->id)->exists() && $uAttempts < 20) {
+            $username = $baseUsername . '_' . random_int(10, 999);
+            $uAttempts++;
+        }
 
         $email = !empty($validated['email'])
             ? trim($validated['email'])
             : ($user->email ?: ($username . '@madisonpark.com'));
+
+        $eAttempts = 0;
+        while (User::where('email', $email)->where('id', '!=', $user->id)->exists() && $eAttempts < 20) {
+            $email = $username . '_' . random_int(10, 999) . '@madisonpark.com';
+            $eAttempts++;
+        }
 
         $updateData = [
             'name'       => $validated['name'],

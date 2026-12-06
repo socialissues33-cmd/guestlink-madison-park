@@ -60,15 +60,22 @@ class RequestController extends Controller
         }
         // If $period === 'all', show all-time history
 
-        // Auto-scope Maintenance personnel to Maintenance / Engineering / Assigned tickets
+        // Auto-scope Maintenance and Housekeeping personnel unconditionally to their department/assigned tickets
         $authUser = auth()->user();
         $isMaintOnly = $authUser && $authUser->hasAnyRole(['maintenance', 'maintenance_supervisor'])
             && !$authUser->hasAnyRole(['admin', 'owner', 'front_desk', 'housekeeping']);
+        $isHousekeepingOnly = $authUser && $authUser->hasRole('housekeeping')
+            && !$authUser->hasAnyRole(['admin', 'owner', 'front_desk', 'maintenance', 'maintenance_supervisor', 'restaurant']);
 
         if ($isMaintOnly && !$request->filled('department') && !$request->filled('room')) {
             $query->where(function ($q) use ($authUser) {
                 $q->where('type', 'maintenance')
-                  ->orWhereRaw("LOWER(COALESCE(department, '')) IN ('maintenance', 'engineering')")
+                  ->orWhereIn('department', ['Maintenance', 'Engineering'])
+                  ->orWhere('assigned_to', $authUser->id);
+            });
+        } elseif ($isHousekeepingOnly && !$request->filled('department') && !$request->filled('room')) {
+            $query->where(function ($q) use ($authUser) {
+                $q->where('department', 'Housekeeping')
                   ->orWhere('assigned_to', $authUser->id);
             });
         }
@@ -87,12 +94,16 @@ class RequestController extends Controller
             $query->where('status', $request->status);
         }
         if ($request->filled('priority')) {
-            $query->whereRaw('LOWER(priority) = ?', [strtolower((string) $request->priority)]);
+            $query->where('priority', strtolower(trim((string) $request->priority)));
         }
         if ($request->filled('department')) {
             $deptFilter = strtolower(trim((string) $request->department));
-            if ($deptFilter === 'maintenance') {
-                $query->whereRaw("LOWER(COALESCE(department, '')) IN ('maintenance', 'engineering')");
+            if ($deptFilter === 'maintenance' || $deptFilter === 'engineering') {
+                $query->whereIn('department', ['Maintenance', 'Engineering']);
+            } elseif ($deptFilter === 'housekeeping') {
+                $query->where('department', 'Housekeeping');
+            } elseif ($deptFilter === 'front desk') {
+                $query->where('department', 'Front Desk');
             } else {
                 $query->whereRaw("LOWER(COALESCE(department, '')) = ?", [$deptFilter]);
             }
@@ -129,20 +140,23 @@ class RequestController extends Controller
                 ELSE 5 
             END ASC
         ")->latest()->paginate(15)->withQueryString();
-        try {
-            $maintenanceStaff = User::role(['maintenance', 'maintenance_supervisor'])->where('is_active', true)->get();
-        } catch (\Throwable $e) {
-            $maintenanceStaff = collect();
-        }
-        $assignableStaff = User::where('is_active', true)
+        $assignableStaff = User::with('roles')
+            ->where('is_active', true)
             ->whereDoesntHave('roles', fn($r) => $r->where('name', 'restaurant'))
             ->orderBy('department')
             ->orderBy('name')
             ->get();
+        $maintenanceStaff = $assignableStaff
+            ->filter(fn($u) => $u->hasAnyRole(['maintenance', 'maintenance_supervisor']))
+            ->values();
 
         $currentMonthLabel = now()->format('F Y');
-        $currentMonthCount = ServiceRequest::where('created_at', '>=', now()->startOfMonth())->count();
-        $allTimeCount      = ServiceRequest::count();
+        $monthCounts = DB::selectOne(
+            "SELECT COUNT(*) AS all_time, COALESCE(SUM(CASE WHEN created_at >= ? THEN 1 ELSE 0 END), 0) AS current_month FROM service_requests",
+            [now()->startOfMonth()->toDateTimeString()]
+        );
+        $currentMonthCount = (int) ($monthCounts->current_month ?? 0);
+        $allTimeCount      = (int) ($monthCounts->all_time ?? 0);
 
         return view('staff.requests.index', compact(
             'requests',
@@ -173,16 +187,15 @@ class RequestController extends Controller
             $serviceRequest->messages()->where('sender_type', 'guest')->where('is_read', false)->update(['is_read' => true]);
         }
 
-        try {
-            $maintenanceStaff = User::role(['maintenance', 'maintenance_supervisor'])->where('is_active', true)->get();
-        } catch (\Throwable $e) {
-            $maintenanceStaff = collect();
-        }
-        $assignableStaff = User::where('is_active', true)
+        $assignableStaff = User::with('roles')
+            ->where('is_active', true)
             ->whereDoesntHave('roles', fn($r) => $r->where('name', 'restaurant'))
             ->orderBy('department')
             ->orderBy('name')
             ->get();
+        $maintenanceStaff = $assignableStaff
+            ->filter(fn($u) => $u->hasAnyRole(['maintenance', 'maintenance_supervisor']))
+            ->values();
         $requestCategories = RequestCategory::where('is_active', true)->orderBy('type')->orderBy('name')->get();
         return view('staff.requests.show', compact('serviceRequest', 'maintenanceStaff', 'assignableStaff', 'requestCategories'));
     }
@@ -202,49 +215,50 @@ class RequestController extends Controller
             'notes'       => 'nullable|string|max:500',
         ]);
 
-        $oldStatus   = $serviceRequest->status;
-        $oldAssigned = $serviceRequest->assigned_to;
+        $txError = DB::transaction(function () use ($request, $serviceRequest, $validated) {
+            $serviceRequest->refresh();
+            $oldStatus   = $serviceRequest->status;
+            $oldAssigned = $serviceRequest->assigned_to;
 
-        // Forward-Only & Terminal-Lock Policy (blocks backward jumps; only Admin can reopen closed)
-        $transitionCheck = \App\Services\StatusProgressionService::canTransitionRequest(
-            $oldStatus,
-            $validated['status'],
-            (bool) (auth()->user()?->hasRole('admin'))
-        );
-        if (!$transitionCheck['allowed']) {
-            return back()->with('error', $transitionCheck['error']);
-        }
+            // Forward-Only & Terminal-Lock Policy (verified atomically inside write transaction)
+            $transitionCheck = \App\Services\StatusProgressionService::canTransitionRequest(
+                $oldStatus,
+                $validated['status'],
+                (bool) (auth()->user()?->hasRole('admin'))
+            );
+            if (!$transitionCheck['allowed']) {
+                return $transitionCheck['error'];
+            }
 
-        $cleanPriority = !empty($validated['priority'])
-            ? strtolower(trim($validated['priority']))
-            : strtolower((string) ($serviceRequest->priority ?? 'medium'));
+            $cleanPriority = !empty($validated['priority'])
+                ? strtolower(trim($validated['priority']))
+                : strtolower((string) ($serviceRequest->priority ?? 'medium'));
 
-        $cleanDepartment = $serviceRequest->department ?? 'Front Desk';
-        if (!empty($validated['department'])) {
-            $rawDept = strtolower(trim($validated['department']));
-            $cleanDepartment = str_contains($rawDept, 'housekeep')
-                ? 'Housekeeping'
-                : (preg_match('/maint|engineer|facilit|technic/', $rawDept) ? 'Maintenance' : 'Front Desk');
-        }
+            $cleanDepartment = $serviceRequest->department ?? 'Front Desk';
+            if (!empty($validated['department'])) {
+                $rawDept = strtolower(trim($validated['department']));
+                $cleanDepartment = str_contains($rawDept, 'housekeep')
+                    ? 'Housekeeping'
+                    : (preg_match('/maint|engineer|facilit|technic/', $rawDept) ? 'Maintenance' : 'Front Desk');
+            }
 
-        $newAssignedTo = $request->has('assigned_to') ? ($validated['assigned_to'] ?: null) : $serviceRequest->assigned_to;
-        $newStatus     = $validated['status'];
+            $newAssignedTo = $request->has('assigned_to') ? ($validated['assigned_to'] ?: null) : $serviceRequest->assigned_to;
+            $newStatus     = $validated['status'];
 
-        // Auto-advance from pending to assigned if a staff/technician is newly assigned
-        if ($oldStatus === 'pending' && $newStatus === 'pending' && !empty($newAssignedTo) && $newAssignedTo != $oldAssigned) {
-            $newStatus = 'assigned';
-        }
+            // Auto-advance from pending to assigned if a staff/technician is newly assigned
+            if ($oldStatus === 'pending' && $newStatus === 'pending' && !empty($newAssignedTo) && $newAssignedTo != $oldAssigned) {
+                $newStatus = 'assigned';
+            }
 
-        $logNotes = $validated['notes'] ?? null;
-        if ($oldStatus === 'closed' && $newStatus !== 'closed') {
-            $logNotes = "Ticket re-opened by Administrator " . auth()->user()->name . ($logNotes ? ": {$logNotes}" : ".");
-        } elseif ($newAssignedTo != $oldAssigned && !empty($newAssignedTo)) {
-            $assignedUser = User::find($newAssignedTo);
-            $assignedLabel = $assignedUser ? "Assigned to {$assignedUser->name} (" . ($assignedUser->department ?? 'Staff') . ")" : "Assigned to staff";
-            $logNotes = $logNotes ? "{$assignedLabel} — {$logNotes}" : "{$assignedLabel}.";
-        }
+            $logNotes = $validated['notes'] ?? null;
+            if ($oldStatus === 'closed' && $newStatus !== 'closed') {
+                $logNotes = "Ticket re-opened by Administrator " . auth()->user()->name . ($logNotes ? ": {$logNotes}" : ".");
+            } elseif ($newAssignedTo != $oldAssigned && !empty($newAssignedTo)) {
+                $assignedUser = User::find($newAssignedTo);
+                $assignedLabel = $assignedUser ? "Assigned to {$assignedUser->name} (" . ($assignedUser->department ?? 'Staff') . ")" : "Assigned to staff";
+                $logNotes = $logNotes ? "{$assignedLabel} — {$logNotes}" : "{$assignedLabel}.";
+            }
 
-        DB::transaction(function () use ($serviceRequest, $newStatus, $cleanPriority, $cleanDepartment, $newAssignedTo, $oldStatus, $logNotes) {
             $serviceRequest->update([
                 'status'      => $newStatus,
                 'priority'    => $cleanPriority,
@@ -262,7 +276,13 @@ class RequestController extends Controller
                     'changed_by'         => auth()->id(),
                 ]);
             }
+
+            return null;
         });
+
+        if ($txError !== null) {
+            return back()->with('error', $txError);
+        }
 
         return back()->with('success', 'Request updated successfully.');
     }
@@ -288,41 +308,55 @@ class RequestController extends Controller
             'notify_guest' => 'nullable|boolean',
         ]);
 
-        $oldStatus = $serviceRequest->status;
-        $newStatus = $validated['status'];
-
-        $check = \App\Services\StatusProgressionService::canTransitionRequest($oldStatus, $newStatus, (bool) ($user?->hasRole('admin')));
-        if (!$check['allowed']) {
-            return back()->with('error', $check['error']);
-        }
         $techName  = $user?->name ?? 'Maintenance Technician';
         $techDept  = $user?->department ?? 'Maintenance';
+        $notifyGuest = $request->boolean('notify_guest');
+        $newStatus = $validated['status'];
 
-        $updateData = ['status' => $newStatus];
-        if (empty($serviceRequest->assigned_to) && $user) {
-            $updateData['assigned_to'] = $user->id;
-        }
-        $serviceRequest->update($updateData);
+        $txError = DB::transaction(function () use ($serviceRequest, $user, $newStatus, $validated, $techName, $techDept, $notifyGuest) {
+            $serviceRequest->refresh();
+            if ($serviceRequest->status === 'closed' && (!$user || !$user->hasRole('admin'))) {
+                return 'Ticket is closed. Only an Administrator can update a closed ticket.';
+            }
 
-        $formattedNote = "[Technician Feedback — {$techName} ({$techDept})]: " . trim($validated['feedback']);
+            $oldStatus = $serviceRequest->status;
+            $check = \App\Services\StatusProgressionService::canTransitionRequest($oldStatus, $newStatus, (bool) ($user?->hasRole('admin')));
+            if (!$check['allowed']) {
+                return $check['error'];
+            }
 
-        RequestStatusLog::create([
-            'service_request_id' => $serviceRequest->id,
-            'from_status'        => $oldStatus,
-            'to_status'          => $newStatus,
-            'notes'              => $formattedNote,
-            'changed_by'         => $user?->id,
-        ]);
+            $updateData = ['status' => $newStatus];
+            if (empty($serviceRequest->assigned_to) && $user) {
+                $updateData['assigned_to'] = $user->id;
+            }
+            $serviceRequest->update($updateData);
 
-        if ($request->boolean('notify_guest')) {
-            TicketMessage::create([
+            $formattedNote = "[Technician Feedback — {$techName} ({$techDept})]: " . trim($validated['feedback']);
+
+            RequestStatusLog::create([
                 'service_request_id' => $serviceRequest->id,
-                'user_id'            => $user?->id,
-                'sender_type'        => 'staff',
-                'sender_name'        => "{$techName} ({$techDept})",
-                'message'            => trim($validated['feedback']),
-                'is_read'            => true,
+                'from_status'        => $oldStatus,
+                'to_status'          => $newStatus,
+                'notes'              => $formattedNote,
+                'changed_by'         => $user?->id,
             ]);
+
+            if ($notifyGuest) {
+                TicketMessage::create([
+                    'service_request_id' => $serviceRequest->id,
+                    'user_id'            => $user?->id,
+                    'sender_type'        => 'staff',
+                    'sender_name'        => "{$techName} ({$techDept})",
+                    'message'            => trim($validated['feedback']),
+                    'is_read'            => true,
+                ]);
+            }
+
+            return null;
+        });
+
+        if ($txError !== null) {
+            return back()->with('error', $txError);
         }
 
         return back()->with('success', 'Technician feedback logged to Front Office timeline and synced with Guest Tracker.');
@@ -466,12 +500,14 @@ class RequestController extends Controller
             'is_read'        => $m->is_read,
         ]);
 
+        $totalCount = $serviceRequest->messages()->count();
         $serviceRequest->load('aiTriage');
         $aiContext = $serviceRequest->aiTriage?->reason;
 
         return response()->json([
             'success'          => true,
             'messages'         => $messages,
+            'total_count'      => $totalCount,
             'ai_context'       => $aiContext,
             'auto_reply_bot'   => (bool) $serviceRequest->auto_reply_bot,
             'cancel_requested' => $serviceRequest->status !== 'closed' && str_starts_with((string) $aiContext, '[Cancellation Requested]'),
@@ -542,8 +578,8 @@ class RequestController extends Controller
      */
     public function draftAiReply(Request $request, ServiceRequest $serviceRequest, GeminiService $gemini)
     {
-        if ($this->isRestaurantOnly()) {
-            abort(403, 'Role Access Restricted.');
+        if (!$this->canManageFrontOfficeChatAndAi()) {
+            abort(403, 'Role Access Restricted: Live Guest Chat AI is restricted to Front Office personnel.');
         }
 
         if ($serviceRequest->status === 'closed') {
@@ -571,8 +607,8 @@ class RequestController extends Controller
      */
     public function autoReplyAi(Request $request, ServiceRequest $serviceRequest, GeminiService $gemini)
     {
-        if ($this->isRestaurantOnly()) {
-            abort(403, 'Role Access Restricted.');
+        if (!$this->canManageFrontOfficeChatAndAi()) {
+            abort(403, 'Role Access Restricted: Live Guest Chat AI is restricted to Front Office personnel.');
         }
 
         if ($serviceRequest->status === 'closed') {
