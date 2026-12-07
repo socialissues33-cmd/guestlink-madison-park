@@ -17,6 +17,18 @@ class QrUrlService
     }
 
     /**
+     * Cache wrapper that safely falls back to direct generation if the file cache store encounters a transient error.
+     */
+    private static function safeCacheRemember(string $key, int $ttlSeconds, callable $callback): string
+    {
+        try {
+            return (string) Cache::remember($key, $ttlSeconds, $callback);
+        } catch (\Throwable $e) {
+            return (string) $callback();
+        }
+    }
+
+    /**
      * Get current hotel-wide Wi-Fi configuration & auto-connect QR SVGs.
      * Supports periodic Wi-Fi reset/cleanup while keeping guest experience 100% scan-only (no manual voucher typing).
      */
@@ -46,12 +58,12 @@ class QrUrlService
             ? "WIFI:T:WPA;S:{$escapedSsid};P:{$escapedPass};;"
             : "WIFI:T:nopass;S:{$escapedSsid};;";
 
-        $wifiQr = Cache::remember('qr_svg_wifi320_' . md5($wifiPayload), 3600, function () use ($wifiPayload) {
+        $wifiQr = self::safeCacheRemember('qr_svg_wifi320_' . md5($wifiPayload), 3600, function () use ($wifiPayload) {
             return (string) QrCode::format('svg')
                 ->size(320)->margin(2)->errorCorrection('M')->generate($wifiPayload);
         });
 
-        $wifiQrMini = Cache::remember('qr_svg_wifi110_' . md5($wifiPayload), 3600, function () use ($wifiPayload) {
+        $wifiQrMini = self::safeCacheRemember('qr_svg_wifi110_' . md5($wifiPayload), 3600, function () use ($wifiPayload) {
             return (string) QrCode::format('svg')
                 ->size(110)->margin(1)->errorCorrection('M')->generate($wifiPayload);
         });
@@ -204,21 +216,21 @@ class QrUrlService
             : rtrim((string) config('services.guestlink.cloud_url', 'https://guestlink-madison-park.onrender.com'), '/');
         $cloudUrl = "{$cloudBase}/guest/{$room->qr_token}";
 
-        $publicQr = Cache::remember('qr_svg_pub_' . md5($publicUrl), 3600, function () use ($publicUrl) {
+        $publicQr = self::safeCacheRemember('qr_svg_pub_' . md5($publicUrl), 3600, function () use ($publicUrl) {
             return (string) QrCode::format('svg')
                 ->size(320)->margin(2)->errorCorrection('H')->generate($publicUrl);
         });
 
         $localQr = ($localUrl === $publicUrl)
             ? $publicQr
-            : Cache::remember('qr_svg_loc_' . md5($localUrl), 3600, function () use ($localUrl) {
+            : self::safeCacheRemember('qr_svg_loc_' . md5($localUrl), 3600, function () use ($localUrl) {
                 return (string) QrCode::format('svg')
                     ->size(320)->margin(2)->errorCorrection('H')->generate($localUrl);
             });
 
         $cloudQr = ($cloudUrl === $publicUrl)
             ? $publicQr
-            : Cache::remember('qr_svg_cld_' . md5($cloudUrl), 3600, function () use ($cloudUrl) {
+            : self::safeCacheRemember('qr_svg_cld_' . md5($cloudUrl), 3600, function () use ($cloudUrl) {
                 return (string) QrCode::format('svg')
                     ->size(320)->margin(2)->errorCorrection('H')->generate($cloudUrl);
             });
