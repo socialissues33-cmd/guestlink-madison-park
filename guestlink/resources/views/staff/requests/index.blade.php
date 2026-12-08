@@ -125,7 +125,7 @@
             '24h'           => 'Last 24h',
             'current_month' => now()->format('M Y'),
             'last_month'    => now()->subMonth()->format('M Y') . ' (Prev)',
-            default         => 'All-Time Archive',
+            default         => 'All Records',
         };
     @endphp
     <div class="dropdown">
@@ -179,7 +179,7 @@
             <li>
                 <a class="dropdown-item rounded-2 py-1.5 px-2.5 d-flex align-items-center justify-content-between {{ $period === 'all' ? 'active' : '' }}"
                    href="{{ route('requests.index', array_merge(request()->except(['period', 'page']), ['period' => 'all'])) }}">
-                    <span><i class="bi bi-archive me-2 text-secondary"></i>All-Time Archive ({{ $allTimeCount }})</span>
+                    <span><i class="bi bi-archive me-2 text-secondary"></i>All Records ({{ $allTimeCount }})</span>
                     @if($period === 'all')<i class="bi bi-check2 text-gold"></i>@endif
                 </a>
             </li>

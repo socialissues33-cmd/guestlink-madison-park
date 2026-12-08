@@ -46,10 +46,10 @@ class DashboardController extends Controller
             }
         };
 
-        // Combined single-pass KPI aggregation (replaces 7 separate COUNT queries)
+        // Combined single-pass 24h KPI aggregation (strictly last 24h for Operations Dashboard + total archive count)
         $since24hStr = $since24h->toDateTimeString();
         $srWhere = '1=1';
-        $srBindings = [$since24hStr, $since24hStr];
+        $srBindings = [$since24hStr, $since24hStr, $since24hStr, $since24hStr, $since24hStr];
         if ($isMaintOnly && $user) {
             $srWhere = "(type = 'maintenance' OR department IN ('Maintenance', 'Engineering') OR assigned_to = ?)";
             $srBindings[] = $user->id;
@@ -57,26 +57,30 @@ class DashboardController extends Controller
             $srWhere = "(department = 'Housekeeping' OR assigned_to = ?)";
             $srBindings[] = $user->id;
         }
-        $srBindings[] = $since24hStr;
+        $srBindings[] = $since24hStr; // fo.pending_orders (24h)
+        $srBindings[] = $since24hStr; // ai.ai_triaged (24h)
 
         $kpiRow = DB::selectOne("
             SELECT
                 sr.pending_requests, sr.in_progress_requests, sr.resolved_today,
-                sr.urgent_requests, sr.total_requests_24h,
+                sr.urgent_requests, sr.total_requests_24h, sr.all_records_count,
                 fo.pending_orders, ai.ai_triaged
             FROM
                 (SELECT
-                    COALESCE(SUM(CASE WHEN status = 'pending' THEN 1 ELSE 0 END), 0) AS pending_requests,
-                    COALESCE(SUM(CASE WHEN status IN ('assigned', 'in_progress') THEN 1 ELSE 0 END), 0) AS in_progress_requests,
+                    COALESCE(SUM(CASE WHEN created_at >= ? AND status = 'pending' THEN 1 ELSE 0 END), 0) AS pending_requests,
+                    COALESCE(SUM(CASE WHEN created_at >= ? AND status IN ('assigned', 'in_progress') THEN 1 ELSE 0 END), 0) AS in_progress_requests,
                     COALESCE(SUM(CASE WHEN updated_at >= ? AND status = 'resolved' THEN 1 ELSE 0 END), 0) AS resolved_today,
-                    COALESCE(SUM(CASE WHEN priority = 'urgent' AND status NOT IN ('resolved', 'closed') THEN 1 ELSE 0 END), 0) AS urgent_requests,
-                    COALESCE(SUM(CASE WHEN status NOT IN ('resolved', 'closed') OR created_at >= ? THEN 1 ELSE 0 END), 0) AS total_requests_24h
+                    COALESCE(SUM(CASE WHEN created_at >= ? AND priority = 'urgent' AND status NOT IN ('resolved', 'closed') THEN 1 ELSE 0 END), 0) AS urgent_requests,
+                    COALESCE(SUM(CASE WHEN created_at >= ? THEN 1 ELSE 0 END), 0) AS total_requests_24h,
+                    COUNT(*) AS all_records_count
                  FROM service_requests WHERE {$srWhere}) sr,
-                (SELECT COALESCE(SUM(CASE WHEN status IN ('pending', 'confirmed', 'preparing') THEN 1 ELSE 0 END), 0) AS pending_orders
+                (SELECT COALESCE(SUM(CASE WHEN created_at >= ? AND status IN ('pending', 'confirmed', 'preparing') THEN 1 ELSE 0 END), 0) AS pending_orders
                  FROM food_orders) fo,
                 (SELECT COALESCE(SUM(CASE WHEN created_at >= ? THEN 1 ELSE 0 END), 0) AS ai_triaged
                  FROM ai_triage_results) ai
         ", $srBindings);
+
+        $allRecordsCount = (int) ($kpiRow->all_records_count ?? 0);
 
         $stats = [
             'pending_requests'     => (int) ($kpiRow->pending_requests ?? 0),
@@ -88,20 +92,18 @@ class DashboardController extends Controller
             'total_requests_24h'   => (int) ($kpiRow->total_requests_24h ?? 0),
         ];
 
-        // Active urgent requests queue (all open urgent tickets)
+        // Active urgent requests banner (strictly last 24h; older backlog remains in All Requests / All Records)
         $urgentRequests = ServiceRequest::with(['room', 'category', 'assignedTo', 'aiTriage'])
             ->tap($maintScope)
+            ->where('created_at', '>=', $since24h)
             ->where('priority', 'urgent')
             ->whereNotIn('status', ['resolved', 'closed'])
             ->latest()
             ->get();
 
-        // Live Service & Maintenance Stream: All open requests + last 24h resolved
+        // Live Service & Maintenance Stream: Strictly last 24 hours on Operations Dashboard
         $query = ServiceRequest::with(['room', 'category', 'assignedTo', 'aiTriage'])
-            ->where(function ($q) use ($since24h) {
-                $q->whereNotIn('status', ['resolved', 'closed'])
-                  ->orWhere('created_at', '>=', $since24h);
-            })
+            ->where('created_at', '>=', $since24h)
             ->tap($maintScope);
 
         // 1. KPI Filter tab
@@ -178,7 +180,8 @@ class DashboardController extends Controller
             'recentRequests',
             'recentOrders',
             'urgentRequests',
-            'filter'
+            'filter',
+            'allRecordsCount'
         ));
     }
 
@@ -397,8 +400,11 @@ class DashboardController extends Controller
         $srWhere = '1=1';
         $srBindings = [];
         if ($canSeeRequests) {
-            $srBindings[] = $since;
-            $srBindings[] = $since;
+            $srBindings[] = $since; // pending_requests_24h
+            $srBindings[] = $since; // in_progress_requests_24h
+            $srBindings[] = $since; // resolved_today_24h
+            $srBindings[] = $since; // urgent_requests_24h
+            $srBindings[] = $since; // total_requests_24h
             if ($isMaintOnly && $user) {
                 $srWhere = "(type = 'maintenance' OR department IN ('Maintenance', 'Engineering') OR assigned_to = ?)";
                 $srBindings[] = $user->id;
@@ -407,8 +413,11 @@ class DashboardController extends Controller
                 $srBindings[] = $user->id;
             }
         }
+        if ($canSeeOrders) {
+            $srBindings[] = $since; // fo.pending_orders (24h)
+        }
         if ($canSeeGuestChat) {
-            $srBindings[] = $since;
+            $srBindings[] = $since; // ai.ai_triaged_24h
         }
 
         $srSub = $canSeeRequests
@@ -416,16 +425,16 @@ class DashboardController extends Controller
                     COALESCE(SUM(CASE WHEN status = 'pending' THEN 1 ELSE 0 END), 0) AS pending_requests,
                     COALESCE(SUM(CASE WHEN priority = 'urgent' AND status NOT IN ('resolved','closed') THEN 1 ELSE 0 END), 0) AS urgent_requests,
                     COALESCE(SUM(CASE WHEN type = 'maintenance' AND status NOT IN ('resolved','closed') THEN 1 ELSE 0 END), 0) AS maint_active,
-                    COALESCE(SUM(CASE WHEN status = 'pending' THEN 1 ELSE 0 END), 0) AS pending_requests_24h,
-                    COALESCE(SUM(CASE WHEN status IN ('assigned','in_progress') THEN 1 ELSE 0 END), 0) AS in_progress_requests_24h,
+                    COALESCE(SUM(CASE WHEN created_at >= ? AND status = 'pending' THEN 1 ELSE 0 END), 0) AS pending_requests_24h,
+                    COALESCE(SUM(CASE WHEN created_at >= ? AND status IN ('assigned','in_progress') THEN 1 ELSE 0 END), 0) AS in_progress_requests_24h,
                     COALESCE(SUM(CASE WHEN updated_at >= ? AND status = 'resolved' THEN 1 ELSE 0 END), 0) AS resolved_today_24h,
-                    COALESCE(SUM(CASE WHEN priority = 'urgent' AND status NOT IN ('resolved','closed') THEN 1 ELSE 0 END), 0) AS urgent_requests_24h,
-                    COALESCE(SUM(CASE WHEN status NOT IN ('resolved','closed') OR created_at >= ? THEN 1 ELSE 0 END), 0) AS total_requests_24h
+                    COALESCE(SUM(CASE WHEN created_at >= ? AND priority = 'urgent' AND status NOT IN ('resolved','closed') THEN 1 ELSE 0 END), 0) AS urgent_requests_24h,
+                    COALESCE(SUM(CASE WHEN created_at >= ? THEN 1 ELSE 0 END), 0) AS total_requests_24h
                  FROM service_requests WHERE {$srWhere}) sr"
             : "(SELECT 0 AS pending_requests, 0 AS urgent_requests, 0 AS maint_active, 0 AS pending_requests_24h, 0 AS in_progress_requests_24h, 0 AS resolved_today_24h, 0 AS urgent_requests_24h, 0 AS total_requests_24h) sr";
 
         $foSub = $canSeeOrders
-            ? "(SELECT COALESCE(SUM(CASE WHEN status IN ('pending','confirmed','preparing') THEN 1 ELSE 0 END), 0) AS pending_orders FROM food_orders) fo"
+            ? "(SELECT COALESCE(SUM(CASE WHEN created_at >= ? AND status IN ('pending','confirmed','preparing') THEN 1 ELSE 0 END), 0) AS pending_orders FROM food_orders) fo"
             : "(SELECT 0 AS pending_orders) fo";
 
         $aiSub = $canSeeGuestChat

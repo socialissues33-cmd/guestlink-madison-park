@@ -202,6 +202,9 @@
                     <span style="font-weight:700; font-size:0.95rem; color:#fff;">
                         {{ $filterTitles[$filter] ?? 'Recent Requests' }}
                     </span>
+                    <span class="badge" style="background:rgba(201,168,76,0.12); color:#E6CA7A; border:1px solid rgba(201,168,76,0.28); font-size:0.68rem; font-weight:600;">
+                        Last 24h
+                    </span>
                 </div>
                 <div class="d-flex gap-2 align-items-center flex-wrap">
                     @if($hasActiveDashFilters)
@@ -209,8 +212,11 @@
                         <i class="bi bi-x-lg"></i><span>Clear</span>
                     </a>
                     @endif
+                    <a href="{{ route('requests.index', ['period' => 'all']) }}" class="btn-ghost px-2.5 py-1 text-decoration-none" style="font-size:0.75rem;">
+                        All Records ({{ $allRecordsCount ?? 0 }}) &rarr;
+                    </a>
                     <a href="{{ route('requests.index') }}" class="btn-ghost px-2.5 py-1 text-decoration-none" style="font-size:0.75rem;">
-                        All Requests &rarr;
+                        Active Queue &rarr;
                     </a>
                 </div>
             </div>
@@ -379,9 +385,9 @@
                                         Clear Filter
                                     </a>
                                 @else
-                                    <div style="font-size:0.86rem;">No active requests in the last 24 hours.</div>
-                                    <a href="{{ route('requests.index') }}" class="d-inline-block mt-1 text-decoration-none" style="font-size:0.78rem; color:var(--gold);">
-                                        View full request history &rarr;
+                                    <div style="font-size:0.86rem;">No requests recorded in the last 24 hours.</div>
+                                    <a href="{{ route('requests.index', ['period' => 'all']) }}" class="d-inline-block mt-1.5 text-decoration-none" style="font-size:0.78rem; color:var(--gold);">
+                                        View All Records ({{ $allRecordsCount ?? 0 }}) &rarr;
                                     </a>
                                 @endif
                             </td>
