@@ -2,16 +2,10 @@
 # Optimized for Render.com Free Tier (512MB RAM), Railway.app, Fly.io, or any Docker cloud host.
 FROM php:8.3-apache
 
-# Install runtime libs + temporary build deps, compile PHP extensions, then purge *-dev packages for a lean image
+# Install system dependencies & PHP extensions required by Laravel 12 + SimpleQrCode + SQLite
 RUN apt-get update && apt-get install -y --no-install-recommends \
         unzip \
         sqlite3 \
-        libsqlite3-0 \
-        libpng16-16 \
-        libjpeg62-turbo \
-        libfreetype6 \
-        libzip4 \
-        libonig5 \
         libsqlite3-dev \
         libpng-dev \
         libjpeg62-turbo-dev \
@@ -27,13 +21,6 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
         zip \
         mbstring \
         opcache \
-    && apt-get purge -y --auto-remove \
-        libsqlite3-dev \
-        libpng-dev \
-        libjpeg62-turbo-dev \
-        libfreetype6-dev \
-        libzip-dev \
-        libonig-dev \
     && a2enmod rewrite deflate headers expires \
     && rm -rf /var/lib/apt/lists/*
 
@@ -81,9 +68,6 @@ RUN sed -ri -e 's!/var/www/html!${APACHE_DOCUMENT_ROOT}!g' /etc/apache2/sites-av
         echo '    Require all granted'; \
         echo '    <FilesMatch "\.(jpg|jpeg|png|webp|gif|svg|css|js|ico|woff2)$">'; \
         echo '        Header set Cache-Control "public, max-age=604800, stale-while-revalidate=86400"'; \
-        echo '        <If "%{QUERY_STRING} =~ /(^|&)v=/">'; \
-        echo '            Header set Cache-Control "public, max-age=31536000, immutable"'; \
-        echo '        </If>'; \
         echo '    </FilesMatch>'; \
         echo '</Directory>'; \
         echo '<IfModule mod_deflate.c>'; \

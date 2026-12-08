@@ -478,7 +478,7 @@
             </div>
             @endif
 
-            <form method="POST" action="{{ url('/login') }}" id="loginForm" autocomplete="off">
+            <form method="POST" action="{{ route('login', [], false) }}" id="loginForm">
                 @csrf
                 <div class="field-group">
                     <label for="emailInput" class="field-label">Username or Email</label>
@@ -486,7 +486,7 @@
                         <i class="bi bi-person field-ico"></i>
                         <input type="text" name="email" id="emailInput" class="field-input"
                                placeholder="Enter username or email" value="{{ old('email') }}"
-                               autocomplete="off" readonly onfocus="this.removeAttribute('readonly');" required>
+                               autocomplete="username" autocapitalize="none" spellcheck="false" required autofocus>
                     </div>
                 </div>
 
@@ -496,7 +496,7 @@
                         <i class="bi bi-lock field-ico"></i>
                         <input type="password" name="password" id="passwordInput" class="field-input"
                                style="padding-right:2.6rem;" placeholder="Enter your password"
-                               autocomplete="new-password" readonly onfocus="this.removeAttribute('readonly');" required>
+                               autocomplete="current-password" required>
                         <button type="button" class="toggle-pw" onclick="togglePw()" aria-label="Show or hide password">
                             <i class="bi bi-eye" id="pwEye"></i>
                         </button>
@@ -642,16 +642,6 @@ function toggleGuestLinkTheme(ev) {
     themeSwitchTimer = setTimeout(() => root.classList.remove('theme-switching-fallback'), 480);
 }
 syncLoginThemeLabel();
-
-document.addEventListener('DOMContentLoaded', function() {
-    const emailEl = document.getElementById('emailInput');
-    const pwEl = document.getElementById('passwordInput');
-    const hasOldEmail = @json(!empty(old('email')));
-    setTimeout(() => {
-        if (emailEl && !hasOldEmail) emailEl.value = '';
-        if (pwEl) pwEl.value = '';
-    }, 60);
-});
 
 window.addEventListener('pageshow', function(event) {
     if (event.persisted) window.location.reload();
