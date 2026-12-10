@@ -148,7 +148,7 @@
                         <div class="relative rounded-xl overflow-hidden max-h-56 bg-black flex items-center justify-center border border-[color:var(--mp-hairline)]">
                             <img id="photoPreviewImg" src="" alt="Captured problem preview" class="w-full max-h-56 object-cover">
                             <button type="button" id="btnRemovePhoto" aria-label="Remove Photo" title="Remove Photo"
-                                    class="absolute top-2.5 right-2.5 w-8 h-8 rounded-full bg-[#080C14]/85 backdrop-blur-md border border-white/15 text-[#E7E2D7] hover:bg-rose-600 hover:border-rose-500 hover:text-white flex items-center justify-center text-xs transition-colors cursor-pointer">
+                                    class="mp-photo-control absolute top-2.5 right-2.5 w-8 h-8 rounded-full bg-[#080C14]/85 backdrop-blur-md border border-white/15 text-[#E7E2D7] hover:bg-rose-600 hover:border-rose-500 hover:text-white flex items-center justify-center text-xs transition-colors cursor-pointer">
                                 <i class="bi bi-x-lg"></i>
                             </button>
                         </div>
@@ -243,15 +243,13 @@
                 {{-- Category & Guest Name --}}
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
-                        <label for="categorySelect" class="mp-label">Category</label>
-                        <select name="category_id" id="categorySelect" class="mp-input appearance-none">
-                            <option value="">— Select —</option>
-                            @foreach($categories as $cat)
-                            <option value="{{ $cat->id }}" data-name="{{ strtolower($cat->name) }}" {{ old('category_id') == $cat->id ? 'selected' : '' }}>
-                                {{ $cat->name }}
-                            </option>
-                            @endforeach
-                        </select>
+                        @include('guest.partials.category-picker', [
+                            'categories'  => $categories,
+                            'label'       => 'Category',
+                            'placeholder' => 'Select Repair Category',
+                            'eyebrow'     => 'Engineering & HVAC',
+                            'sheetTitle'  => 'Select Repair Category',
+                        ])
                     </div>
                     <div>
                         <label for="guestNameInput" class="mp-label">Your Name (Optional)</label>
@@ -325,39 +323,119 @@ function updateCount() {
         : 'text-[11px] text-[#7D8696] mp-num';
 }
 
-textarea.addEventListener('input', updateCount);
+let categorySource = '';
+let settingCatProgrammatically = false;
+
+function escapeDetailRegExp(str) {
+    return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function appendDetailSnippet(current, snippet) {
+    const trimmed = (current || '').trim();
+    const cleanSnippet = (snippet || '').trim();
+    if (!cleanSnippet) return trimmed;
+    if (!trimmed) return cleanSnippet;
+    if (trimmed.includes(cleanSnippet)) return current;
+    return `${trimmed}\n${cleanSnippet}`;
+}
+
+function removeDetailSnippet(current, snippet) {
+    const cleanSnippet = (snippet || '').trim();
+    if (!current || !cleanSnippet) return (current || '').trim();
+    const escaped = escapeDetailRegExp(cleanSnippet);
+    return current
+        .replace(new RegExp(`(^|\\n)[ \\t]*(?:\\[(?:AI Photo Description|AI Diagnostic Inspection)\\]:\\s*)?${escaped}[ \\t]*(?:\\n|$)`, 'g'), '$1')
+        .replace(new RegExp(`[ \\t]*(?:\\[(?:AI Photo Description|AI Diagnostic Inspection)\\]:\\s*)?${escaped}[ \\t]*`, 'g'), ' ')
+        .replace(/^[ \t]*\n+|\n+[ \t]*$/g, '')
+        .replace(/\n{3,}/g, '\n\n')
+        .trim();
+}
+
+function applyCategorySelection(index, source) {
+    if (!catSelect) return;
+    settingCatProgrammatically = true;
+    catSelect.selectedIndex = index;
+    catSelect.dispatchEvent(new Event('change'));
+    if (window.syncCategoryPicker) window.syncCategoryPicker(source === 'ai');
+    settingCatProgrammatically = false;
+    categorySource = index > 0 ? source : '';
+}
+
+function selectCategoryByKey(catKey, source) {
+    if (!catSelect || !catKey) return false;
+    const key = catKey.toLowerCase();
+    for (let i = 1; i < catSelect.options.length; i++) {
+        const optText = (catSelect.options[i].getAttribute('data-name') || catSelect.options[i].text).toLowerCase();
+        if (optText.includes(key)) {
+            applyCategorySelection(i, source);
+            return true;
+        }
+    }
+    return false;
+}
+
+function syncQuickChipsFromTextarea() {
+    const val = textarea ? textarea.value : '';
+    document.querySelectorAll('.quick-chip').forEach(chip => {
+        const chipText = (chip.getAttribute('data-text') || '').trim();
+        chip.classList.toggle('is-active', Boolean(chipText && val.includes(chipText)));
+    });
+}
+
+if (catSelect) {
+    catSelect.addEventListener('change', function() {
+        if (!settingCatProgrammatically) {
+            categorySource = this.value ? 'manual' : '';
+        }
+    });
+}
+
+if (textarea) {
+    textarea.addEventListener('input', () => {
+        updateCount();
+        syncQuickChipsFromTextarea();
+    });
+}
 updateCount();
 
 document.querySelectorAll('.quick-chip').forEach(chip => {
     chip.addEventListener('click', function() {
-        const text = this.getAttribute('data-text');
+        const text = (this.getAttribute('data-text') || '').trim();
         const catKey = this.getAttribute('data-category');
         const wasActive = this.classList.contains('is-active');
 
-        document.querySelectorAll('.quick-chip').forEach(c => c.classList.remove('is-active'));
-
-        if (wasActive && textarea.value.trim() === text) {
-            textarea.value = '';
-            if (catSelect) catSelect.selectedIndex = 0;
+        if (wasActive) {
+            this.classList.remove('is-active');
+            if (textarea) {
+                textarea.value = removeDetailSnippet(textarea.value, text);
+            }
+            if (catSelect && categorySource === 'chip') {
+                const remainingChips = Array.from(document.querySelectorAll('.quick-chip.is-active'));
+                const nextChipWithCat = remainingChips.reverse().find(c => c.getAttribute('data-category'));
+                if (nextChipWithCat) {
+                    selectCategoryByKey(nextChipWithCat.getAttribute('data-category'), 'chip');
+                } else {
+                    applyCategorySelection(0, '');
+                }
+            }
             updateCount();
+            syncQuickChipsFromTextarea();
+            if (textarea) textarea.focus();
             return;
         }
 
         this.classList.add('is-active');
-        textarea.value = text;
+        if (textarea) {
+            textarea.value = appendDetailSnippet(textarea.value, text);
+        }
 
-        if (catSelect && catKey) {
-            for (let i = 0; i < catSelect.options.length; i++) {
-                const optText = (catSelect.options[i].getAttribute('data-name') || catSelect.options[i].text).toLowerCase();
-                if (optText.includes(catKey)) {
-                    catSelect.selectedIndex = i;
-                    break;
-                }
-            }
+        if (catSelect && catKey && (!catSelect.value || categorySource === 'chip')) {
+            selectCategoryByKey(catKey, 'chip');
         }
 
         updateCount();
-        textarea.focus();
+        syncQuickChipsFromTextarea();
+        if (textarea) textarea.focus();
     });
 });
 
@@ -405,18 +483,23 @@ function compressImageBeforeUpload(file, maxWidth = 1200, quality = 0.82) {
             canvas.width = width;
             canvas.height = height;
             const ctx = canvas.getContext('2d');
-            ctx.drawImage(img, 0, 0, width, height);
-            canvas.toBlob((blob) => {
-                if (blob && blob.size < file.size) {
-                    const compressedFile = new File([blob], file.name.replace(/\.[^/.]+$/, "") + ".jpg", {
-                        type: 'image/jpeg',
-                        lastModified: Date.now()
-                    });
-                    resolve(compressedFile);
-                } else {
-                    resolve(file);
-                }
-            }, 'image/jpeg', quality);
+            if (!ctx) { resolve(file); return; }
+            try {
+                ctx.drawImage(img, 0, 0, width, height);
+                canvas.toBlob((blob) => {
+                    if (blob && blob.size < file.size) {
+                        const compressedFile = new File([blob], file.name.replace(/\.[^/.]+$/, "") + ".jpg", {
+                            type: 'image/jpeg',
+                            lastModified: Date.now()
+                        });
+                        resolve(compressedFile);
+                    } else {
+                        resolve(file);
+                    }
+                }, 'image/jpeg', quality);
+            } catch (err) {
+                resolve(file);
+            }
         };
         img.onerror = () => { URL.revokeObjectURL(objectUrl); resolve(file); };
         img.src = objectUrl;
@@ -427,6 +510,22 @@ async function handlePhotoSelected(file, sourceInput) {
     if (!file) return;
 
     currentAttachedFile = file;
+    // Set form input name and optional description immediately so fast submit never loses photo
+    if (sourceInput === cameraInput) {
+        cameraInput.name = 'photo';
+        galleryInput.removeAttribute('name');
+    } else {
+        galleryInput.name = 'photo';
+        cameraInput.removeAttribute('name');
+    }
+    const descArea = document.getElementById('descTextarea');
+    if (descArea) {
+        descArea.removeAttribute('required');
+        descArea.removeAttribute('minlength');
+        const asterisk = document.getElementById('descRequiredAsterisk');
+        if (asterisk) asterisk.classList.add('hidden');
+    }
+
     photoFileName.textContent = `${file.name || 'photo.jpg'} (${(file.size / 1024).toFixed(0)} KB)`;
 
     const reader = new FileReader();
@@ -446,22 +545,6 @@ async function handlePhotoSelected(file, sourceInput) {
         sourceInput.files = dt.files;
     } catch (e) {}
 
-    if (sourceInput === cameraInput) {
-        cameraInput.name = 'photo';
-        galleryInput.removeAttribute('name');
-    } else {
-        galleryInput.name = 'photo';
-        cameraInput.removeAttribute('name');
-    }
-
-    const descArea = document.getElementById('descTextarea');
-    if (descArea) {
-        descArea.removeAttribute('required');
-        descArea.removeAttribute('minlength');
-        const asterisk = document.getElementById('descRequiredAsterisk');
-        if (asterisk) asterisk.classList.add('hidden');
-    }
-
     analyzePhotoWithAI(optimized);
 }
 
@@ -477,9 +560,10 @@ let lastMaintAiDescription = '';
 btnRemovePhoto.addEventListener('click', function(e) {
     e.stopPropagation();
     currentAttachedFile = null;
-    if (textarea && textarea.value.trim() === lastMaintAiDescription) {
-        textarea.value = '';
+    if (textarea && lastMaintAiDescription) {
+        textarea.value = removeDetailSnippet(textarea.value, lastMaintAiDescription);
         updateCount();
+        syncQuickChipsFromTextarea();
     }
     lastMaintAiDescription = '';
     cameraInput.value = '';
@@ -568,14 +652,14 @@ async function analyzePhotoWithAI(file) {
             </div>
         `;
 
-        if (data.category && catSelect) {
+        if (data.category && catSelect && categorySource !== 'manual') {
             let matched = false;
             const searchCat = data.category.toLowerCase();
             for (let i = 1; i < catSelect.options.length; i++) {
                 const optVal = catSelect.options[i].value;
                 const optText = (catSelect.options[i].getAttribute('data-name') || catSelect.options[i].text).toLowerCase();
                 if ((data.category_id && optVal == data.category_id) || optText.includes(searchCat) || searchCat.includes(optText)) {
-                    catSelect.selectedIndex = i;
+                    applyCategorySelection(i, 'ai');
                     matched = true;
                     break;
                 }
@@ -586,22 +670,21 @@ async function analyzePhotoWithAI(file) {
                 arrangedOpt.setAttribute('data-name', searchCat);
                 arrangedOpt.textContent = `${data.category} (AI Classified)`;
                 catSelect.appendChild(arrangedOpt);
-                arrangedOpt.selected = true;
+                applyCategorySelection(catSelect.options.length - 1, 'ai');
             }
-            catSelect.classList.add('field-auto-highlight');
-            setTimeout(() => catSelect.classList.remove('field-auto-highlight'), 1800);
         }
 
-        if (data.suggested_description) {
-            const currentVal = textarea.value.trim();
-            const isGeneric = !currentVal || currentVal.length < 15 || currentVal === lastMaintAiDescription || currentVal.includes('Photo captured of maintenance problem');
-            if (isGeneric) {
-                textarea.value = data.suggested_description;
-            } else if (!currentVal.includes(data.suggested_description)) {
-                textarea.value = currentVal + "\n\n[AI Diagnostic Inspection]: " + data.suggested_description;
+        if (data.suggested_description && textarea) {
+            let base = textarea.value;
+            if (base.includes('Photo captured of maintenance problem')) {
+                base = '';
+            } else if (lastMaintAiDescription) {
+                base = removeDetailSnippet(base, lastMaintAiDescription);
             }
+            textarea.value = appendDetailSnippet(base, data.suggested_description);
             lastMaintAiDescription = data.suggested_description;
             updateCount();
+            syncQuickChipsFromTextarea();
             textarea.classList.add('field-auto-highlight');
             setTimeout(() => textarea.classList.remove('field-auto-highlight'), 1800);
         }
@@ -618,6 +701,7 @@ async function analyzePhotoWithAI(file) {
 
 window.addEventListener('DOMContentLoaded', () => {
     updateCount();
+    syncQuickChipsFromTextarea();
     const urlParams = new URLSearchParams(window.location.search);
     const catParam = urlParams.get('category');
     if (catParam && catSelect) {
@@ -625,6 +709,7 @@ window.addEventListener('DOMContentLoaded', () => {
             const optText = (catSelect.options[i].getAttribute('data-name') || catSelect.options[i].text).toLowerCase();
             if (optText.includes(catParam.toLowerCase())) {
                 catSelect.selectedIndex = i;
+                catSelect.dispatchEvent(new Event('change'));
                 break;
             }
         }

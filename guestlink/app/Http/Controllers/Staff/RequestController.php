@@ -62,20 +62,25 @@ class RequestController extends Controller
 
         // Auto-scope Maintenance and Housekeeping personnel unconditionally to their department/assigned tickets
         $authUser = auth()->user();
-        $isMaintOnly = $authUser && $authUser->hasAnyRole(['maintenance', 'maintenance_supervisor'])
-            && !$authUser->hasAnyRole(['admin', 'owner', 'front_desk', 'housekeeping']);
-        $isHousekeepingOnly = $authUser && $authUser->hasRole('housekeeping')
-            && !$authUser->hasAnyRole(['admin', 'owner', 'front_desk', 'maintenance', 'maintenance_supervisor', 'restaurant']);
+        $isMaintOnly = $authUser && $authUser->isMaintenanceOnly();
+        $isHousekeepingOnly = $authUser && $authUser->isHousekeepingOnly();
+        $isCombinedFieldOnly = $authUser && !$isMaintOnly && !$isHousekeepingOnly && $authUser->isScopedNonFrontOffice();
 
-        if ($isMaintOnly && !$request->filled('department') && !$request->filled('room')) {
+        if ($isMaintOnly && !$request->filled('room')) {
             $query->where(function ($q) use ($authUser) {
                 $q->where('type', 'maintenance')
                   ->orWhereIn('department', ['Maintenance', 'Engineering'])
                   ->orWhere('assigned_to', $authUser->id);
             });
-        } elseif ($isHousekeepingOnly && !$request->filled('department') && !$request->filled('room')) {
+        } elseif ($isHousekeepingOnly && !$request->filled('room')) {
             $query->where(function ($q) use ($authUser) {
                 $q->where('department', 'Housekeeping')
+                  ->orWhere('assigned_to', $authUser->id);
+            });
+        } elseif ($isCombinedFieldOnly && !$request->filled('room')) {
+            $query->where(function ($q) use ($authUser) {
+                $q->where('type', 'maintenance')
+                  ->orWhereIn('department', ['Maintenance', 'Engineering', 'Housekeeping'])
                   ->orWhere('assigned_to', $authUser->id);
             });
         }
@@ -176,6 +181,11 @@ class RequestController extends Controller
                 ->with('error', 'Kitchen accounts only have access to Food Orders & Times Square Menu.');
         }
 
+        $viewer = auth()->user();
+        if ($viewer && !$viewer->canAccessServiceRequest($serviceRequest)) {
+            abort(403, 'Role Access Restricted: This request belongs to another department.');
+        }
+
         \App\Services\StatusProgressionService::runAutoProgression();
         $serviceRequest->refresh();
         $serviceRequest->load(['room', 'category', 'assignedTo', 'aiTriage.reviewedBy', 'statusLogs.changedBy', 'messages.user']);
@@ -205,6 +215,9 @@ class RequestController extends Controller
         $user = auth()->user();
         if ($user && $user->roles()->exists() && $user->hasRole('restaurant') && !$user->hasAnyRole(['admin', 'owner', 'front_desk', 'maintenance', 'maintenance_supervisor', 'housekeeping'])) {
             abort(403, 'Role Access Restricted: Restaurant personnel are only authorized for Kitchen & Dining modules.');
+        }
+        if ($user && !$user->canAccessServiceRequest($serviceRequest)) {
+            abort(403, 'Role Access Restricted: You are not authorized to update another department\'s ticket.');
         }
 
         $validated = $request->validate([
@@ -296,6 +309,9 @@ class RequestController extends Controller
         $user = auth()->user();
         if ($user && $user->roles()->exists() && $user->hasRole('restaurant') && !$user->hasAnyRole(['admin', 'owner', 'front_desk', 'maintenance', 'maintenance_supervisor', 'housekeeping'])) {
             abort(403, 'Role Access Restricted.');
+        }
+        if ($user && !$user->canAccessServiceRequest($serviceRequest)) {
+            abort(403, 'Role Access Restricted: You cannot submit feedback on another department\'s ticket.');
         }
 
         if ($serviceRequest->status === 'closed' && (!$user || !$user->hasRole('admin'))) {
@@ -406,7 +422,12 @@ class RequestController extends Controller
             $targetPriority   = $normalizedPriority;
             $targetDepartment = $normalizedDepartment;
 
-            DB::transaction(function () use ($serviceRequest, $validated, $targetCategory, $normalizedPriority, $normalizedDepartment, $targetDepartment, $targetPriority) {
+            $txError = DB::transaction(function () use ($serviceRequest, $validated, $targetCategory, $normalizedPriority, $normalizedDepartment, $targetDepartment, $targetPriority) {
+                $serviceRequest->refresh();
+                if ($serviceRequest->status === 'closed') {
+                    return 'Cannot apply AI review to a closed ticket. Please have an Administrator re-open it first.';
+                }
+
                 $serviceRequest->aiTriage->update([
                     'status'               => $validated['action'] === 'accept' ? 'accepted' : 'modified',
                     'suggested_category'   => $targetCategory,
@@ -436,10 +457,11 @@ class RequestController extends Controller
                 }
 
                 $serviceRequest->update($updateData);
+                $serviceRequest->touch();
 
                 $prioLabel = ucfirst($targetPriority);
+                $actionText = $validated['action'] === 'accept' ? 'accepted' : 'overridden by ' . auth()->user()->name;
                 if ($oldStatus === 'pending') {
-                    $actionText = $validated['action'] === 'accept' ? 'accepted' : 'overridden by staff';
                     RequestStatusLog::create([
                         'service_request_id' => $serviceRequest->id,
                         'from_status'        => 'pending',
@@ -447,16 +469,22 @@ class RequestController extends Controller
                         'notes'              => "Madi AI triage {$actionText}. Auto-assigned and dispatched to {$targetDepartment} ({$prioLabel} · {$targetCategory}).",
                         'changed_by'         => auth()->id(),
                     ]);
-                } elseif ($validated['action'] === 'modify') {
+                } else {
                     RequestStatusLog::create([
                         'service_request_id' => $serviceRequest->id,
                         'from_status'        => $oldStatus,
                         'to_status'          => $serviceRequest->status,
-                        'notes'              => "Madi AI triage overridden by " . auth()->user()->name . ": {$targetCategory} · {$prioLabel} · {$targetDepartment}.",
+                        'notes'              => "Madi AI triage {$actionText}: {$targetCategory} · {$prioLabel} · {$targetDepartment}.",
                         'changed_by'         => auth()->id(),
                     ]);
                 }
+
+                return null;
             });
+
+            if (!empty($txError)) {
+                return back()->with('error', $txError);
+            }
         }
 
         $prioDisplay = ucfirst($targetPriority);
@@ -476,8 +504,10 @@ class RequestController extends Controller
             abort(403, 'Role Access Restricted: Live Guest Chat is restricted to Front Office personnel.');
         }
 
-        // Mark unread guest messages as read
-        $serviceRequest->messages()->where('sender_type', 'guest')->where('is_read', false)->update(['is_read' => true]);
+        // Mark unread guest messages as read only when staff chat dock is open
+        if ($request->boolean('mark_read', true)) {
+            $serviceRequest->messages()->where('sender_type', 'guest')->where('is_read', false)->update(['is_read' => true]);
+        }
 
         $query = $serviceRequest->messages()->with('user');
 
@@ -672,20 +702,12 @@ class RequestController extends Controller
         $serviceRequest->auto_reply_bot = !$serviceRequest->auto_reply_bot;
         $serviceRequest->save();
 
-        // Persist this bot preference to the staff member's account as well
-        if ($user = $request->user()) {
-            $user->forceFill(['bot_auto_reply_enabled' => (bool) $serviceRequest->auto_reply_bot])->save();
-            if ($user->hasAnyRole(['admin', 'owner', 'front_desk'])) {
-                \Illuminate\Support\Facades\Cache::forever('guestlink_hotel_bot_auto_reply', (bool) $serviceRequest->auto_reply_bot);
-            }
-        }
-
         return response()->json([
             'success'        => true,
             'auto_reply_bot' => (bool) $serviceRequest->auto_reply_bot,
             'message'        => $serviceRequest->auto_reply_bot
-                ? 'Madi AI Auto-Responder turned ON and saved to your account.'
-                : 'Madi AI Auto-Responder turned OFF and saved to your account.',
+                ? 'Madi AI Auto-Responder turned ON for this conversation.'
+                : 'Madi AI Auto-Responder turned OFF for this conversation.',
         ]);
     }
 

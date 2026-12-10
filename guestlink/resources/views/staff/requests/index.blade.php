@@ -94,7 +94,7 @@
         @endphp
         <a href="{{ route('requests.index', array_merge(request()->except(['status', 'priority', 'assigned', 'type', 'page']), [])) }}"
            class="filter-segment-btn {{ $currStatus === '' && !$currPriority && !$currAssigned && $currType === '' ? 'active' : '' }}">
-            <i class="bi bi-inbox me-1"></i> All Requests ({{ $requests->total() }})
+            <i class="bi bi-inbox me-1"></i> All Requests (<span id="reqAllRequestsCount" data-sync-all="{{ $period === 'all' && !$currStatus && !$currPriority && !$currAssigned && $currType === '' && !request('search') ? '1' : '0' }}">{{ $requests->total() }}</span>)
         </a>
         <a href="{{ route('requests.index', array_merge(request()->except(['status', 'priority', 'assigned', 'type', 'page']), ['assigned' => 'me'])) }}"
            class="filter-segment-btn {{ $currAssigned === 'me' ? 'active' : '' }}">
@@ -196,8 +196,8 @@
         @if(request('period'))
         <input type="hidden" name="period" value="{{ request('period') }}">
         @endif
-        <div class="row g-2 align-items-center">
-            <div class="col-12 col-md-4 col-xl-3">
+        <div class="d-flex flex-wrap align-items-center gap-2">
+            <div style="flex: 1 1 200px; min-width: 180px;">
                 <div class="search-control-wrap">
                     <i class="bi bi-search"></i>
                     <input type="text"
@@ -212,7 +212,7 @@
                            style="height:38px;">
                 </div>
             </div>
-            <div class="col-6 col-md-4 col-xl-2">
+            <div style="flex: 1 1 135px; min-width: 125px;">
                 <select id="requestsDeptSelect" name="department" aria-label="Filter by department" class="form-select" onchange="liveFilterRequests()" style="height:38px; font-size:0.82rem;">
                     <option value="">All Departments</option>
                     @foreach(['Front Desk', 'Maintenance', 'Housekeeping'] as $deptOpt)
@@ -220,14 +220,14 @@
                     @endforeach
                 </select>
             </div>
-            <div class="col-6 col-md-4 col-xl-2">
+            <div style="flex: 1 1 120px; min-width: 110px;">
                 <select id="requestsTypeSelect" name="type" aria-label="Filter by type" class="form-select" onchange="liveFilterRequests()" style="height:38px; font-size:0.82rem;">
                     <option value="">All Types</option>
                     <option value="service" {{ request('type') === 'service' ? 'selected' : '' }}>Service</option>
                     <option value="maintenance" {{ request('type') === 'maintenance' ? 'selected' : '' }}>Maintenance</option>
                 </select>
             </div>
-            <div class="col-6 col-md-4 col-xl-2">
+            <div style="flex: 1 1 125px; min-width: 115px;">
                 <select id="requestsStatusSelect" name="status" aria-label="Filter by status" class="form-select" onchange="liveFilterRequests()" style="height:38px; font-size:0.82rem;">
                     <option value="">All Statuses</option>
                     @foreach(['pending','assigned','in_progress','resolved','closed'] as $s)
@@ -235,7 +235,7 @@
                     @endforeach
                 </select>
             </div>
-            <div class="col-6 col-md-4 col-xl-2">
+            <div style="flex: 1 1 125px; min-width: 115px;">
                 <select id="requestsPrioritySelect" name="priority" aria-label="Filter by priority" class="form-select" onchange="liveFilterRequests()" style="height:38px; font-size:0.82rem;">
                     <option value="">All Priorities</option>
                     @foreach(['Low','Medium','High','Urgent'] as $p)
@@ -243,8 +243,8 @@
                     @endforeach
                 </select>
             </div>
-            <div class="col-12 col-md-4 col-xl-1 d-flex gap-1.5">
-                <button type="submit" class="btn-gold flex-fill d-inline-flex align-items-center justify-content-center gap-1 text-nowrap" style="height:38px; font-size:0.82rem;">
+            <div class="d-flex gap-1.5" style="flex: 0 0 auto;">
+                <button type="submit" class="btn-gold px-3 d-inline-flex align-items-center justify-content-center gap-1 text-nowrap" style="height:38px; font-size:0.82rem;">
                     <i class="bi bi-funnel"></i><span>Apply</span>
                 </button>
                 @if($hasReqFilters)

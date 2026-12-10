@@ -72,8 +72,9 @@ Route::middleware(['auth', \App\Http\Middleware\EnsureUserIsActive::class])->gro
         Route::delete('/{serviceRequest}/messages',      [RequestController::class, 'deleteConversation'])   ->name('messages.delete')->middleware('throttle:staff-write');
     });
 
-    // Food Orders
+    // Food Orders & Kitchen Overview
     Route::prefix('food')->name('food.')->group(function () {
+        Route::get('/overview',              [FoodOrderController::class, 'overview'])     ->name('overview');
         Route::get('/orders',                [FoodOrderController::class, 'index'])        ->name('orders');
         Route::get('/orders/{foodOrder}',    [FoodOrderController::class, 'show'])         ->name('orders.show');
         Route::post('/orders/{foodOrder}/status', [FoodOrderController::class, 'updateStatus'])->name('orders.status')->middleware('throttle:staff-write');

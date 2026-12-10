@@ -212,13 +212,18 @@
         display: flex;
         align-items: center;
         justify-content: space-between;
-        gap: 0.75rem;
-        padding: 0.62rem 0.85rem;
+        gap: 0.5rem;
+        min-width: 0;
+        padding: 0.56rem 0.72rem;
         background: rgba(255, 255, 255, 0.022);
         border: 1px solid var(--mp-hairline);
         border-radius: 10px;
         text-decoration: none;
         transition: border-color 0.16s ease, background 0.16s ease, transform 0.14s ease;
+    }
+    .adm-role-row > div:first-child {
+        min-width: 0;
+        flex: 1 1 auto;
     }
     a.adm-role-row:hover {
         border-color: rgba(201, 162, 74, 0.42);
@@ -226,26 +231,29 @@
         transform: translateX(2px);
     }
     .adm-role-name {
-        font-size: 0.84rem;
+        font-size: 0.82rem;
         font-weight: 600;
         color: #F3EFE6;
         text-transform: capitalize;
-        line-height: 1.2;
+        line-height: 1.25;
+        overflow-wrap: anywhere;
     }
     .adm-role-scope {
-        font-size: 0.71rem;
+        font-size: 0.7rem;
         color: #8A96A8;
         margin-top: 0.1rem;
+        line-height: 1.3;
     }
     .adm-role-pill {
         background: rgba(201, 162, 74, 0.12);
         border: 1px solid rgba(201, 162, 74, 0.3);
         border-radius: 999px;
-        padding: 0.16rem 0.65rem;
+        padding: 0.16rem 0.58rem;
         font-size: 0.72rem;
         font-weight: 600;
         color: #E6CA7A;
         white-space: nowrap;
+        flex-shrink: 0;
     }
 
     /* Audit Feed */

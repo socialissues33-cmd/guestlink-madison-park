@@ -709,15 +709,12 @@ PROMPT;
                 ob_start();
                 imagejpeg($dst, null, 80);
                 $optimized = ob_get_clean();
-                imagedestroy($dst);
-                imagedestroy($src);
                 return ['mimeType' => 'image/jpeg', 'data' => base64_encode($optimized)];
             }
 
             ob_start();
             imagejpeg($src, null, 80);
             $optimized = ob_get_clean();
-            imagedestroy($src);
             return ['mimeType' => 'image/jpeg', 'data' => base64_encode($optimized)];
         } catch (\Throwable $e) {
             return [
@@ -891,8 +888,6 @@ PROMPT;
                         if ($r > 75 && $r > $b + 20 && $g > $b + 5 && $lum > 45 && $lum < 155) $carpetBrownCount++;
                     }
                 }
-                imagedestroy($thumb);
-                imagedestroy($img);
 
                 $whitePct      = $whiteCount / 100;
                 $metallicPct   = $metallicCount / 100;
@@ -1016,7 +1011,7 @@ PROMPT;
      */
     public function draftStaffReply(\App\Models\ServiceRequest $serviceRequest, ?string $latestGuestMessage = null): string
     {
-        $roomNumber = $serviceRequest->room->room_number ?? '101';
+        $roomNumber = $serviceRequest->room?->room_number ?? '101';
         $guestName  = $serviceRequest->guest_name ?? 'Valued Guest';
         $reqType    = $serviceRequest->type ?? 'request';
         $desc       = $serviceRequest->description;
@@ -1339,7 +1334,7 @@ Return ONLY JSON: {\"updated_context\": \"...\", \"cancel_ticket_requested\": fa
     {
         if ($guestNameOrRequest instanceof \App\Models\ServiceRequest) {
             $sr = $guestNameOrRequest;
-            $roomNumber = $sr->room->room_number ?? '101';
+            $roomNumber = $sr->room?->room_number ?? '101';
             $status     = $sr->status ?? 'pending';
             $dept       = $sr->department ?? 'Front Desk';
             $desc       = $sr->description ?? '';

@@ -85,7 +85,7 @@
 
         {{-- Clean Welcome Hero --}}
         <section class="mp-page-hero mp-landing-hero min-h-[210px] flex flex-col justify-between p-5"
-                 style="background-image: linear-gradient(180deg, rgba(8,12,20,.28) 0%, rgba(8,12,20,.74) 58%, rgba(8,12,20,.96) 100%), url('{{ asset('images/hotel/madison-entrance-night2-wide.jpg') }}'); background-position: center 22%; background-size: cover;">
+                 style="background-image: linear-gradient(180deg, rgba(8,12,20,.28) 0%, rgba(8,12,20,.74) 58%, #080C14 100%), url('{{ asset('images/hotel/madison-entrance-night2-wide.jpg') }}?v=2'); background-position: center 22%; background-size: cover;">
             <div class="flex items-center justify-between gap-2">
                 <span class="mp-photo-badge inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#080C14]/75 backdrop-blur-md border border-[color:var(--mp-line)] text-[11px] font-medium tracking-wider uppercase text-[#F4DC8B]">
                     {{ $room->room_type ?? 'Executive Suite' }} &middot; Floor {{ $room->floor ?? 1 }}
@@ -119,20 +119,21 @@
         </section>
         @endif
 
-        {{-- Smart Live Activity Shortcut (Shown ONLY when an active order or request exists) --}}
-        @if($liveHighlight)
-        <a href="{{ $liveHighlight['url'] }}"
-           class="mp-surface px-4 py-3 flex items-center justify-between gap-3 border-[color:var(--mp-line-strong)] hover:border-[color:var(--mp-gold)] transition-colors">
+        {{-- Smart Live Activity Shortcut (Auto-synced via guestStatusUpdated) --}}
+        <a id="landingActiveBanner"
+           href="{{ $liveHighlight['url'] ?? route('guest.track', $token) }}"
+           class="mp-surface px-4 py-3 flex items-center justify-between gap-3 border-[color:var(--mp-line-strong)] hover:border-[color:var(--mp-gold)] transition-colors {{ $liveHighlight ? '' : 'hidden' }}">
             <div class="flex items-center gap-3 min-w-0">
                 <span class="mp-icon !w-9 !h-9 shrink-0">
-                    <i class="bi {{ $liveHighlight['icon'] }}" aria-hidden="true"></i>
+                    <i id="landingActiveIcon" class="bi {{ $liveHighlight['icon'] ?? 'bi-clock-history' }}" aria-hidden="true"></i>
                 </span>
                 <div class="min-w-0">
-                    <div class="text-[11px] font-semibold uppercase tracking-wider text-[color:var(--mp-gold-bright)]">
+                    <div id="landingActiveHeader" class="text-[11px] font-semibold uppercase tracking-wider text-[color:var(--mp-gold-bright)]">
                         Active Now @if($activeCount > 1) &middot; {{ $activeCount }} items @endif
                     </div>
                     <div class="text-[13px] font-semibold text-[#F6F1E7] truncate">
-                        {{ $liveHighlight['title'] }} &middot; <span class="text-emerald-300">{{ $liveHighlight['status'] }}</span>
+                        <span id="landingActiveTitle">{{ $liveHighlight['title'] ?? '' }}</span> &middot;
+                        <span id="landingActiveStatus" class="text-emerald-300">{{ $liveHighlight['status'] ?? '' }}</span>
                     </div>
                 </div>
             </div>
@@ -140,7 +141,6 @@
                 Track <i class="bi bi-arrow-right"></i>
             </span>
         </a>
-        @endif
 
         {{-- Clean 2-Card Primary Actions (Only In-Room Dining & Guest Services) --}}
         <section aria-labelledby="svc-h">
@@ -266,3 +266,40 @@
 
 </div>
 @endsection
+
+@push('scripts')
+<script>
+window.addEventListener('guestStatusUpdated', (ev) => {
+    const data = ev.detail;
+    if (!data) return;
+    const banner = document.getElementById('landingActiveBanner');
+    if (!banner) return;
+
+    const hl = data.live_highlight;
+    const cnt = Number(data.active_count || 0);
+    if (!hl || cnt <= 0) {
+        banner.classList.add('hidden');
+        return;
+    }
+
+    banner.href = hl.url || '#';
+    banner.classList.remove('hidden');
+
+    const icon = document.getElementById('landingActiveIcon');
+    if (icon) {
+        icon.className = 'bi ' + (hl.type === 'order' ? 'bi-cup-hot' : (hl.type === 'maintenance' ? 'bi-wrench-adjustable' : 'bi-bell'));
+    }
+
+    const header = document.getElementById('landingActiveHeader');
+    if (header) {
+        header.textContent = cnt > 1 ? `Active Now · ${cnt} items` : 'Active Now';
+    }
+
+    const title = document.getElementById('landingActiveTitle');
+    if (title) title.textContent = hl.title || 'Live Activity';
+
+    const status = document.getElementById('landingActiveStatus');
+    if (status) status.textContent = hl.status_label || hl.status || '';
+});
+</script>
+@endpush

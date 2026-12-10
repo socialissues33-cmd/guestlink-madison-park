@@ -1,6 +1,6 @@
 {{-- File: guestlink/resources/views/guest/partials/ai-concierge-drawer.blade.php --}}
 @php
-    $conciergeToken = $token ?? ($room->qr_token ?? 'SMFnULzAzhY8LcBx0BHy0IGSuRybuqwf');
+    $conciergeToken = $token ?? ($room->qr_token ?? '');
     $roomNum = $room->room_number ?? '201';
 @endphp
 
@@ -224,7 +224,9 @@ function clearMadiSession() {
     try { localStorage.removeItem(MADI_STORAGE_KEY); } catch (e) {}
 }
 
+let aiDrawerCloseTimer = null;
 function openAiConciergeDrawer() {
+    clearTimeout(aiDrawerCloseTimer);
     const backdrop = document.getElementById('aiConciergeBackdrop');
     const drawer = document.getElementById('aiConciergeDrawer');
     if (!backdrop || !drawer) return;
@@ -256,7 +258,8 @@ function closeAiConciergeDrawer(event) {
 
     drawer.classList.add('translate-y-full');
     backdrop.classList.add('opacity-0');
-    setTimeout(() => {
+    clearTimeout(aiDrawerCloseTimer);
+    aiDrawerCloseTimer = setTimeout(() => {
         backdrop.classList.add('hidden');
     }, 300);
 }
@@ -465,14 +468,21 @@ function formatMarkdownText(text) {
 }
 
 // ── Send Message Handler ──────────────────────────────────────────
+let isSendingAiMessage = false;
 function handleSendAiMessage(event) {
     if (event) event.preventDefault();
+    if (isSendingAiMessage) return;
+
     const input = document.getElementById('aiConciergeInput');
     const question = input ? input.value.trim() : '';
 
     if (!question && !attachedPhotoFile && !attachedPhotoDataUrl) {
         return;
     }
+
+    isSendingAiMessage = true;
+    const submitBtn = document.getElementById('btnSubmitAiConcierge');
+    if (submitBtn) submitBtn.disabled = true;
 
     if (isListening) {
         stopSpeechRecognition(true);
@@ -544,11 +554,20 @@ function handleSendAiMessage(event) {
         },
         body: formData
     })
-    .then(res => res.json())
+    .then(async res => {
+        const json = await res.json().catch(() => null);
+        if (!res.ok) {
+            const msg = (json && (json.error || json.message)) || "Our concierge service is temporarily busy. Please call Front Desk Ext. 0 or try again.";
+            throw new Error(msg);
+        }
+        return json;
+    })
     .then(res => {
+        isSendingAiMessage = false;
+        if (submitBtn) submitBtn.disabled = false;
         loading.classList.add('hidden');
         if (!res || !res.success || !res.data) {
-            renderAiErrorBubble("Our concierge service is temporarily busy. Please call Front Desk Ext. 0 or ask again in a moment.");
+            renderAiErrorBubble((res && (res.error || res.message)) || "Our concierge service is temporarily busy. Please call Front Desk Ext. 0 or ask again in a moment.");
             return;
         }
 
@@ -596,8 +615,10 @@ function handleSendAiMessage(event) {
         feed.scrollTop = feed.scrollHeight;
     })
     .catch(err => {
+        isSendingAiMessage = false;
+        if (submitBtn) submitBtn.disabled = false;
         loading.classList.add('hidden');
-        renderAiErrorBubble("Unable to connect to AI concierge service. Please verify your connection or call Ext. 0.");
+        renderAiErrorBubble(err && err.message ? err.message : "Unable to connect to AI concierge service. Please verify your connection or call Ext. 0.");
     });
 }
 

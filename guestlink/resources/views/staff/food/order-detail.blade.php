@@ -11,7 +11,7 @@
         <button type="button" onclick="window.print()" class="btn-ghost px-3 py-1 d-inline-flex align-items-center gap-1" style="font-size:0.8rem;">
             <i class="bi bi-printer"></i> Print Kitchen / Delivery Slip
         </button>
-        <span class="badge bg-{{ $foodOrder->status_badge }} px-3 py-2" style="font-size:0.82rem;">
+        <span id="detailOrderStatusBadge" data-order-status="{{ $foodOrder->status }}" class="badge bg-{{ $foodOrder->status_badge }} px-3 py-2" style="font-size:0.82rem;">
             {{ ucfirst($foodOrder->status) }}
         </span>
     </div>
@@ -37,10 +37,10 @@
 @endphp
 
 @if($foodOrder->status !== 'cancelled')
-<div class="table-card p-4 mb-4">
+<div class="table-card p-4 mb-4 no-print">
     <div class="stepper-track">
         <div class="stepper-line"></div>
-        <div class="stepper-progress" style="width: calc((100% - 40px) * {{ $progressPercent / 100 }});"></div>
+        <div class="stepper-progress" style="width: calc(80% * {{ $progressPercent / 100 }});"></div>
         @foreach($steps as $key => $s)
             @php
                 $idx = array_search($key, $statusOrder);
@@ -61,12 +61,12 @@
     </div>
 </div>
 @else
-<div class="alert alert-danger-custom mb-4">
+<div class="alert alert-danger-custom mb-4 no-print">
     <i class="bi bi-x-circle me-2"></i> This order was cancelled.
 </div>
 @endif
 
-<div class="row g-3">
+<div class="row g-3 no-print">
     {{-- Left Column: Kitchen Order Ticket --}}
     <div class="col-lg-8">
         {{-- KDS Receipt Ticket --}}
@@ -335,5 +335,286 @@
         </div>
     </div>
 </div>
+
+{{-- Dedicated Compact 1-Sheet Kitchen / Delivery Slip (Visible ONLY when printing) --}}
+<div id="kdsPrintSlip" class="kds-print-slip">
+    <div class="kds-slip-header">
+        <div class="kds-slip-brand">MADISON PARK HOTEL</div>
+        <div class="kds-slip-sub">TIMES SQUARE DINING &bull; KITCHEN / DELIVERY SLIP</div>
+    </div>
+
+    <div class="kds-slip-target">
+        <div class="kds-slip-room">
+            {{ $isDineIn ? 'TIMES SQUARE DINE-IN' : 'ROOM ' . ($foodOrder->room?->room_number ?? '201') }}
+        </div>
+        <div class="kds-slip-meta">
+            {{ $isDineIn ? 'Table Service · Guest from Room ' . ($foodOrder->room?->room_number ?? '201') : 'Floor ' . ($foodOrder->room?->floor ?? 2) . ' · ' . ($foodOrder->room?->room_type ?? 'Standard') }}
+        </div>
+    </div>
+
+    <div class="kds-slip-info">
+        <div><span>Ticket Ref:</span> <strong>{{ $foodOrder->reference_number }}</strong></div>
+        <div><span>Status:</span> <strong>{{ ucfirst($foodOrder->status) }}</strong></div>
+        <div><span>Guest:</span> <strong>{{ $foodOrder->guest_name ?? 'In-House Guest' }}</strong></div>
+        <div><span>Received:</span> <strong>{{ $foodOrder->created_at->format('M d, Y g:i A') }}</strong></div>
+        <div><span>Service:</span> <strong>{{ $foodOrder->dining_mode_label }}</strong></div>
+        <div><span>Payment:</span> <strong>{{ $foodOrder->payment_method_label }}</strong></div>
+    </div>
+
+    @if($foodOrder->scheduled_label)
+    <div class="kds-slip-callout">
+        <strong>HOLD / SCHEDULED ORDER:</strong><br>
+        {{ $foodOrder->scheduled_label }} ({{ $foodOrder->scheduled_for->format('M d, g:i A') }})
+    </div>
+    @endif
+
+    @if($foodOrder->notes)
+    <div class="kds-slip-callout">
+        <strong>KITCHEN NOTES:</strong><br>
+        "{{ $foodOrder->notes }}"
+    </div>
+    @endif
+
+    <div class="kds-slip-items-title">ORDER ITEMS</div>
+    <table class="kds-slip-table">
+        <tbody>
+            @foreach($foodOrder->orderItems as $item)
+            <tr>
+                <td class="kds-slip-qty">{{ $item->quantity }}x</td>
+                <td class="kds-slip-dish">
+                    {{ $item->foodItem?->name ?? 'Dish' }}
+                    @if($item->quantity > 1)
+                        <div class="kds-slip-each">@ ₱{{ number_format($item->unit_price, 2) }}</div>
+                    @endif
+                </td>
+                <td class="kds-slip-amt">₱{{ number_format($item->subtotal, 2) }}</td>
+            </tr>
+            @endforeach
+        </tbody>
+    </table>
+
+    <div class="kds-slip-total-row">
+        <span>TOTAL AMOUNT</span>
+        <span>₱{{ number_format($foodOrder->total_amount, 2) }}</span>
+    </div>
+
+    <div class="kds-slip-footer">
+        <div>Prepared by: _____________________</div>
+        <div>Delivered by: ____________________</div>
+        <div class="kds-slip-printed">Printed {{ now()->format('M d, Y g:i A') }} &bull; GuestLink KDS</div>
+    </div>
+</div>
+
+<style>
+    .kds-print-slip {
+        display: none;
+    }
+    @media print {
+        @page {
+            size: auto;
+            margin: 8mm;
+        }
+        html,
+        html body {
+            display: block !important;
+            background: #FFFFFF !important;
+            color: #000000 !important;
+            margin: 0 !important;
+            padding: 0 !important;
+            min-height: 0 !important;
+            height: auto !important;
+            width: 100% !important;
+        }
+        html body > *:not(.main-content),
+        html body .main-content > *:not(.page-content),
+        html body .page-content > *:not(#kdsPrintSlip),
+        html body .sidebar,
+        html body .sidebar-backdrop,
+        html body .topbar,
+        html body .mobile-bottom-nav,
+        html body .staff-flash-container,
+        html body #staffToastContainer,
+        html body #staffNotificationToastContainer,
+        html body .no-print {
+            display: none !important;
+        }
+        html body .main-content,
+        html body .page-content {
+            display: block !important;
+            margin: 0 !important;
+            padding: 0 !important;
+            width: 100% !important;
+            max-width: 100% !important;
+            min-height: 0 !important;
+            height: auto !important;
+            background: #FFFFFF !important;
+            box-shadow: none !important;
+            overflow: visible !important;
+        }
+        html body #kdsPrintSlip {
+            display: block !important;
+            width: 82mm;
+            max-width: 100%;
+            margin: 0 auto;
+            padding: 12px 14px;
+            background: #FFFFFF !important;
+            color: #000000 !important;
+            border: 1.5px solid #111827;
+            border-radius: 6px;
+            font-family: 'Inter', Arial, sans-serif;
+            font-size: 11px;
+            line-height: 1.38;
+            page-break-inside: avoid;
+            break-inside: avoid;
+        }
+        #kdsPrintSlip * {
+            color: #000000 !important;
+        }
+        .kds-slip-header {
+            text-align: center;
+            padding-bottom: 8px;
+            border-bottom: 1.5px dashed #374151;
+        }
+        .kds-slip-brand {
+            font-family: 'Playfair Display', Georgia, serif;
+            font-size: 14px;
+            font-weight: 700;
+            letter-spacing: 1px;
+        }
+        .kds-slip-sub {
+            font-size: 9px;
+            letter-spacing: 0.8px;
+            margin-top: 2px;
+        }
+        .kds-slip-target {
+            text-align: center;
+            padding: 8px 0;
+            border-bottom: 1.5px dashed #374151;
+        }
+        .kds-slip-room {
+            font-size: 16px;
+            font-weight: 800;
+            letter-spacing: 0.5px;
+        }
+        .kds-slip-meta {
+            font-size: 10px;
+            margin-top: 2px;
+        }
+        .kds-slip-info {
+            padding: 8px 0;
+            border-bottom: 1px dashed #6B7280;
+            font-size: 10.5px;
+        }
+        .kds-slip-info > div {
+            display: flex;
+            justify-content: space-between;
+            gap: 8px;
+            margin-bottom: 2px;
+        }
+        .kds-slip-callout {
+            margin-top: 7px;
+            padding: 6px 8px;
+            border: 1px solid #111827;
+            border-radius: 4px;
+            font-size: 10.5px;
+        }
+        .kds-slip-items-title {
+            margin-top: 8px;
+            font-size: 9.5px;
+            font-weight: 700;
+            letter-spacing: 0.8px;
+            border-bottom: 1px solid #111827;
+            padding-bottom: 3px;
+        }
+        .kds-slip-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 4px;
+        }
+        .kds-slip-table td {
+            padding: 4px 0;
+            vertical-align: top;
+            border-bottom: 1px dotted #9CA3AF;
+            font-size: 11px;
+        }
+        .kds-slip-qty {
+            width: 28px;
+            font-weight: 700;
+        }
+        .kds-slip-dish {
+            font-weight: 600;
+            padding-right: 6px !important;
+        }
+        .kds-slip-each {
+            font-size: 9.5px;
+            font-weight: 400;
+        }
+        .kds-slip-amt {
+            text-align: right;
+            font-weight: 700;
+            white-space: nowrap;
+        }
+        .kds-slip-total-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-top: 8px;
+            padding-top: 6px;
+            border-top: 1.5px solid #111827;
+            font-size: 13px;
+            font-weight: 800;
+        }
+        .kds-slip-footer {
+            margin-top: 10px;
+            padding-top: 8px;
+            border-top: 1.5px dashed #374151;
+            font-size: 10px;
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+        }
+        .kds-slip-printed {
+            text-align: center;
+            font-size: 9px;
+            margin-top: 4px;
+        }
+    }
+</style>
 @endsection
+
+@push('scripts')
+<script>
+(() => {
+    const trackedOrdRef = @json($foodOrder->reference_number);
+    let currentOrdStatus = @json($foodOrder->status);
+    let reloadScheduled = false;
+
+    window.addEventListener('staffPollUpdated', (ev) => {
+        const data = ev.detail;
+        if (!data) return;
+        const allOrd = [...(data.updated_orders || []), ...(data.new_orders || [])];
+        const match = allOrd.find(o => o && o.reference_number === trackedOrdRef);
+        if (!match) return;
+
+        if (match.status && match.status !== currentOrdStatus && !reloadScheduled) {
+            currentOrdStatus = match.status;
+            const badge = document.getElementById('detailOrderStatusBadge');
+            if (badge) {
+                badge.textContent = match.status_label || (match.status.charAt(0).toUpperCase() + match.status.slice(1));
+                badge.className = `badge bg-${match.status_badge || 'warning'} px-3 py-2 highlight-new-row`;
+                badge.setAttribute('data-order-status', match.status);
+            }
+            // Refresh ticket cleanly to sync stepper, terminal lock notice, Next Stage button & timeline unless user is typing notes or modal is open
+            const activeEl = document.activeElement;
+            const isTyping = activeEl && (activeEl.tagName === 'INPUT' || activeEl.tagName === 'TEXTAREA');
+            const hasOpenModal = !!document.querySelector('.modal.show');
+            if (!isTyping && !hasOpenModal) {
+                reloadScheduled = true;
+                setTimeout(() => window.location.reload(), 450);
+            }
+        }
+    });
+})();
+</script>
+@endpush
 

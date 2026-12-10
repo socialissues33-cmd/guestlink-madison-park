@@ -185,12 +185,38 @@
         } catch (e) {}
     }
 
-    // ── Show Luxury Floating Guest Toast (XSS-Safe + Light/Dark Ready) ──
+    // ── Show Luxury Floating Guest Toast (XSS-Safe + Cross-Page Deduped) ──
+    const GUEST_SEEN_KEY = 'guestlink_seen_notifs';
     let seenGuestNotifIds = new Set();
+    try {
+        const stored = JSON.parse(sessionStorage.getItem(GUEST_SEEN_KEY) || '[]');
+        if (Array.isArray(stored)) stored.slice(-40).forEach(id => seenGuestNotifIds.add(String(id)));
+    } catch (e) {}
+
+    function rememberGuestNotif(id) {
+        seenGuestNotifIds.add(String(id));
+        try {
+            sessionStorage.setItem(GUEST_SEEN_KEY, JSON.stringify(Array.from(seenGuestNotifIds).slice(-40)));
+        } catch (e) {}
+    }
+
+    window.addEventListener('guestStatusUpdated', (ev) => {
+        const data = ev.detail;
+        if (!data || typeof data.active_count !== 'number') return;
+        const badge = document.getElementById('navTrackBadge');
+        if (badge) {
+            if (data.active_count > 0) {
+                badge.textContent = data.active_count > 9 ? '9+' : String(data.active_count);
+                badge.classList.remove('hidden');
+            } else {
+                badge.classList.add('hidden');
+            }
+        }
+    });
 
     function showGuestToast(notif) {
-        if (!notif || !notif.id || seenGuestNotifIds.has(notif.id)) return;
-        seenGuestNotifIds.add(notif.id);
+        if (!notif || !notif.id || seenGuestNotifIds.has(String(notif.id))) return;
+        rememberGuestNotif(notif.id);
 
         const container = document.getElementById('guestToastContainer');
         if (!container) return;
@@ -262,7 +288,10 @@
                 'X-Requested-With': 'XMLHttpRequest'
             }
         })
-        .then(res => res.json())
+        .then(res => {
+            if (!res.ok) throw new Error('HTTP ' + res.status);
+            return res.json();
+        })
         .then(data => {
             isGuestPollInFlight = false;
             if (!data || !data.success) return;

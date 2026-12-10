@@ -109,6 +109,19 @@ class ServiceRequest extends Model
             || str_contains($desc, 'function hall booking inquiry');
     }
 
+    public function isGuestCancelled(): bool
+    {
+        if ($this->status !== 'closed') {
+            return false;
+        }
+
+        $logs = $this->relationLoaded('statusLogs')
+            ? $this->statusLogs
+            : $this->statusLogs()->where('to_status', 'closed')->get();
+
+        return $logs->contains(fn($l) => str_starts_with(strtolower((string) ($l->notes ?? '')), 'cancelled by guest'));
+    }
+
     /**
      * Context-aware status label (Event Inquiries use Tentative Hold / FO Appointment stages).
      */

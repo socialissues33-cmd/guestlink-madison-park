@@ -35,7 +35,7 @@ class UserPreferenceController extends Controller
 
         if (array_key_exists('bot_auto_reply_enabled', $validated)) {
             // Only Front Office / Admin / Owner accounts manage guest live-chat Madi AI bot settings
-            if ($user->roles()->exists() && !$user->hasAnyRole(['admin', 'owner', 'front_desk'])) {
+            if (!$user || !$user->hasAnyRole(['admin', 'owner', 'front_desk'])) {
                 return response()->json([
                     'success' => false,
                     'error'   => 'Madi AI chat bot settings are restricted to Front Office and Admin accounts.',

@@ -175,11 +175,11 @@
                     <div class="row g-2 mb-3">
                         <div class="col-sm-6">
                             <label class="form-label" style="font-size:0.78rem; font-weight:600; color:#E8D08D;">New Password (Optional)</label>
-                            <input type="password" name="password" class="form-control" placeholder="Leave blank to keep" minlength="6" autocomplete="new-password" readonly onfocus="this.removeAttribute('readonly')">
+                            <input type="password" name="password" class="form-control" placeholder="Leave blank to keep" minlength="6" autocomplete="new-password">
                         </div>
                         <div class="col-sm-6">
                             <label class="form-label" style="font-size:0.78rem; font-weight:600; color:#E8D08D;">Confirm New Password</label>
-                            <input type="password" name="password_confirmation" class="form-control" placeholder="Repeat new password" minlength="6" autocomplete="new-password" readonly onfocus="this.removeAttribute('readonly')">
+                            <input type="password" name="password_confirmation" class="form-control" placeholder="Repeat new password" minlength="6" autocomplete="new-password">
                         </div>
                     </div>
                     <div class="form-check form-switch mt-2">
@@ -231,7 +231,6 @@
                 addForm.reset();
                 addForm.querySelectorAll('input[name="username"], input[name="email"], input[name="password"], input[name="password_confirmation"]').forEach(el => {
                     el.value = '';
-                    el.setAttribute('readonly', 'readonly');
                 });
             });
         }
@@ -260,21 +259,21 @@
                     <div class="row g-2 mb-3">
                         <div class="col-sm-6">
                             <label class="form-label" style="font-size:0.78rem; font-weight:600; color:#E8D08D;">Username</label>
-                            <input type="text" name="username" class="form-control" placeholder="e.g. juan_fd" autocomplete="off" readonly onfocus="this.removeAttribute('readonly')" required>
+                            <input type="text" name="username" class="form-control" placeholder="e.g. juan_fd" autocomplete="off" required>
                         </div>
                         <div class="col-sm-6">
                             <label class="form-label" style="font-size:0.78rem; font-weight:600; color:#E8D08D;">Email Address (Optional)</label>
-                            <input type="email" name="email" class="form-control" placeholder="Optional email..." autocomplete="off" readonly onfocus="this.removeAttribute('readonly')">
+                            <input type="email" name="email" class="form-control" placeholder="Optional email..." autocomplete="off">
                         </div>
                     </div>
                     <div class="row g-2 mb-3">
                         <div class="col-sm-6">
                             <label class="form-label" style="font-size:0.78rem; font-weight:600; color:#E8D08D;">Password</label>
-                            <input type="password" name="password" class="form-control" placeholder="Min. 6 characters" autocomplete="new-password" readonly onfocus="this.removeAttribute('readonly')" required minlength="6">
+                            <input type="password" name="password" class="form-control" placeholder="Min. 6 characters" autocomplete="new-password" required minlength="6">
                         </div>
                         <div class="col-sm-6">
                             <label class="form-label" style="font-size:0.78rem; font-weight:600; color:#E8D08D;">Confirm Password</label>
-                            <input type="password" name="password_confirmation" class="form-control" placeholder="Repeat password" autocomplete="new-password" readonly onfocus="this.removeAttribute('readonly')" required minlength="6">
+                            <input type="password" name="password_confirmation" class="form-control" placeholder="Repeat password" autocomplete="new-password" required minlength="6">
                         </div>
                     </div>
                     <div class="row g-2 mb-3">

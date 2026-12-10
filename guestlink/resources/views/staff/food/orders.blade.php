@@ -6,15 +6,47 @@
 <style>
     .clickable-order-row {
         cursor: pointer;
-        transition: all 0.15s ease-in-out;
+        transition: background-color 0.15s ease-in-out;
     }
     .clickable-order-row:hover {
-        background: rgba(201, 168, 76, 0.09) !important;
-        transform: scale(1.001);
+        background: rgba(201, 168, 76, 0.08) !important;
+    }
+    #foodOrdersTable th,
+    #foodOrdersTable td {
+        padding: 0.78rem 0.9rem !important;
+        vertical-align: middle !important;
+    }
+    #foodOrdersTable th:first-child,
+    #foodOrdersTable td:first-child {
+        padding-left: 1.1rem !important;
+    }
+    #foodOrdersTable th:last-child,
+    #foodOrdersTable td:last-child {
+        padding-right: 1.1rem !important;
+    }
+    .ord-sched-chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.28rem;
+        font-size: 0.69rem;
+        font-weight: 600;
+        color: #7DD3FC;
+        margin-top: 2px;
+    }
+    .ord-sched-chip.is-done {
+        color: #8899AA;
+        font-weight: 500;
+    }
+    html[data-theme="light"] .ord-sched-chip {
+        color: #0369A1 !important;
+    }
+    html[data-theme="light"] .ord-sched-chip.is-done {
+        color: #475569 !important;
     }
     .search-control-wrap {
         position: relative;
-        min-width: min(230px, 100%);
+        min-width: min(195px, 100%);
+        width: 210px;
     }
     .search-control-wrap i {
         position: absolute;
@@ -70,13 +102,13 @@
         <a href="{{ route('food.orders', array_merge(request()->except(['period', 'page']), ['period' => $pVal])) }}"
            class="filter-segment-btn {{ $currPeriod === $pVal ? 'active' : '' }}">
             <span>{{ $pTab['label'] }}</span>
-            <span class="ms-1 opacity-75" style="font-size:0.72rem;">({{ $pTab['count'] }})</span>
+            <span id="foodPeriodCount-{{ $pVal }}" class="ms-1 opacity-75" style="font-size:0.72rem;">({{ $pTab['count'] }})</span>
         </a>
         @endforeach
     </div>
 
     <div class="d-flex flex-wrap align-items-center gap-2 flex-grow-1 flex-xl-grow-0 justify-content-end">
-        <form method="GET" action="{{ route('food.orders') }}" id="foodOrdersFilterForm" class="m-0 d-flex flex-wrap align-items-center gap-2">
+        <form method="GET" action="{{ route('food.orders') }}" id="foodOrdersFilterForm" class="m-0 d-flex flex-wrap flex-sm-nowrap align-items-center gap-2">
             <input type="hidden" name="period" value="{{ $currPeriod }}">
 
             <select name="status" aria-label="Filter by status" class="form-select"
@@ -146,36 +178,38 @@
                         <span class="room-badge-formal">
                             Room {{ $order->room?->room_number ?? '201' }}
                         </span>
-                        <div style="font-size:0.68rem; margin-top:3px;">
+                        <div style="font-size:0.69rem; margin-top:4px; line-height:1.2;">
                             @if($order->isDineIn())
                                 <span style="color:#E6CA7A; font-weight:600;"><i class="bi bi-shop me-1"></i>Times Sq. Dine-In</span>
                             @else
                                 <span style="color:var(--muted);"><i class="bi bi-door-open me-1"></i>Room Delivery</span>
                             @endif
                         </div>
-                        @if($order->scheduled_label)
-                        <div style="font-size:0.68rem; margin-top:3px;">
-                            <span class="badge" style="background:rgba(56,189,248,0.16); color:#7dd3fc; border:1px solid rgba(56,189,248,0.38); font-weight:600; font-size:0.66rem;">
-                                <i class="bi bi-calendar2-check me-1"></i>{{ $order->scheduled_label }}
-                            </span>
-                        </div>
-                        @endif
                     </td>
-                    <td class="d-none d-xxl-table-cell" style="font-size:0.8rem; color:#fff; max-width:110px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
+                    <td class="d-none d-xxl-table-cell" style="font-size:0.8rem; color:#E2E8F0; max-width:120px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
                         {{ $order->guest_name ?? 'In-House Guest' }}
                     </td>
-                    <td style="max-width:168px;">
-                        <div style="font-size:0.8rem; color:#ddd; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
+                    <td style="max-width:clamp(185px, 24vw, 310px);">
+                        <div style="font-size:0.81rem; font-weight:500; color:#F1F5F9; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
                             @foreach($order->orderItems->take(2) as $it)
-                                {{ $it->quantity }}x {{ $it->foodItem?->name ?? 'Dish' }}{{ !$loop->last ? ',' : '' }}
+                                {{ $it->quantity }}x {{ $it->foodItem?->name ?? 'Dish' }}{{ !$loop->last ? ', ' : '' }}
                             @endforeach
                             @if($order->orderItems->count() > 2)
                                 <span style="color:var(--muted); font-size:0.72rem;">+{{ $order->orderItems->count() - 2 }} more</span>
                             @endif
                         </div>
-                        @if($order->notes)
-                        <div style="font-size:0.72rem; color:var(--gold-light); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
-                            <i class="bi bi-chat-quote me-1"></i>"{{ $order->notes }}"
+                        @if($order->scheduled_label || $order->notes)
+                        <div class="d-flex align-items-center gap-2 flex-wrap" style="margin-top:2px;">
+                            @if($order->scheduled_label)
+                            <span class="ord-sched-chip {{ in_array($order->status, ['delivered', 'cancelled'], true) ? 'is-done' : '' }}">
+                                <i class="bi bi-calendar2-check"></i>{{ $order->scheduled_label }}
+                            </span>
+                            @endif
+                            @if($order->notes)
+                            <span style="font-size:0.71rem; color:var(--gold-light); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:220px;">
+                                <i class="bi bi-chat-quote me-1"></i>"{{ $order->notes }}"
+                            </span>
+                            @endif
                         </div>
                         @endif
                     </td>

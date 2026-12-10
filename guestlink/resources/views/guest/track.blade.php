@@ -181,16 +181,12 @@
                 <button type="button" id="listTabBtn-active" role="tab" onclick="switchListTab('active')"
                         class="track-tab-btn {{ $defaultListTab === 'active' ? 'is-active' : '' }}">
                     <span>Active</span>
-                    @if($activeStayItems->count() > 0)
-                    <span class="track-tab-count mp-num">{{ $activeStayItems->count() }}</span>
-                    @endif
+                    <span id="listCount-active" class="track-tab-count mp-num {{ $activeStayItems->count() > 0 ? '' : 'hidden' }}">{{ $activeStayItems->count() }}</span>
                 </button>
                 <button type="button" id="listTabBtn-completed" role="tab" onclick="switchListTab('completed')"
                         class="track-tab-btn {{ $defaultListTab === 'completed' ? 'is-active' : '' }}">
                     <span>History</span>
-                    @if($completedStayItems->count() > 0)
-                    <span class="track-tab-count mp-num">{{ $completedStayItems->count() }}</span>
-                    @endif
+                    <span id="listCount-completed" class="track-tab-count mp-num {{ $completedStayItems->count() > 0 ? '' : 'hidden' }}">{{ $completedStayItems->count() }}</span>
                 </button>
             </div>
             <button type="button" id="btnToggleRefLookup"
@@ -245,7 +241,7 @@
                 </div>
             </a>
             @empty
-            <div class="mp-surface p-6 text-center space-y-3">
+            <div id="listEmpty-active" class="mp-surface p-6 text-center space-y-3">
                 <div class="mx-auto w-11 h-11 rounded-2xl bg-[rgba(201,162,74,0.1)] border border-[rgba(201,162,74,0.25)] flex items-center justify-center text-[color:var(--mp-gold-bright)] text-base">
                     <i class="bi bi-check2-circle"></i>
                 </div>
@@ -288,7 +284,7 @@
                 </div>
             </a>
             @empty
-            <div class="mp-surface p-6 text-center space-y-2">
+            <div id="listEmpty-completed" class="mp-surface p-6 text-center space-y-2">
                 <i class="bi bi-clock-history text-xl text-[#6E7788]"></i>
                 <div class="font-serif font-semibold text-sm text-[#F6F1E7]">No Past Orders Yet</div>
                 <p class="text-xs text-[#8C94A4]">Completed orders and resolved requests will appear here.</p>
@@ -311,7 +307,7 @@
                             </p>
                         </div>
                     </div>
-                    <span class="font-serif font-semibold text-sm text-[color:var(--mp-gold-bright)] mp-num">
+                    <span id="guestStayFolioTotal" class="font-serif font-semibold text-sm text-[color:var(--mp-gold-bright)] mp-num">
                         ₱{{ number_format($stayFolio['grand_total'], 2) }}
                     </span>
                 </div>
@@ -417,9 +413,7 @@
                     class="track-tab-btn {{ $defaultDetailTab === 'chat' ? 'is-active' : '' }}">
                 <i class="bi bi-chat-dots shrink-0"></i>
                 <span>Desk Chat</span>
-                @if(count($chatMessages) > 0)
-                <span class="track-tab-count mp-num">{{ count($chatMessages) }}</span>
-                @endif
+                <span id="detailDeskChatCount" class="track-tab-count mp-num {{ count($chatMessages) > 0 ? '' : 'hidden' }}">{{ count($chatMessages) }}</span>
             </button>
         </div>
 
@@ -435,6 +429,7 @@
 
                 @php
                     $isEventReq = method_exists($request_, 'isEventInquiry') && $request_->isEventInquiry();
+                    $isCancelledReq = method_exists($request_, 'isGuestCancelled') && $request_->isGuestCancelled();
                 @endphp
                 {{-- Ticket Top Bar --}}
                 <div class="flex items-start justify-between gap-3 pb-3.5 border-b border-[color:var(--mp-hairline)]">
@@ -452,8 +447,8 @@
                         </div>
                     </div>
                     <span id="liveRequestBadge" data-status="{{ $request_->status }}"
-                          class="mp-status-pill shrink-0 {{ in_array($request_->status, ['resolved', 'closed']) ? 'is-done' : '' }}">
-                        {{ $isEventReq ? $request_->display_status : str_replace('_', ' ', $request_->status) }}
+                          class="mp-status-pill shrink-0 {{ !$isCancelledReq && in_array($request_->status, ['resolved', 'closed']) ? 'is-done' : '' }}">
+                        {{ $isCancelledReq ? 'Cancelled' : ($isEventReq ? $request_->display_status : str_replace('_', ' ', $request_->status)) }}
                     </span>
                 </div>
 
@@ -474,9 +469,9 @@
                         ];
                     $statusOrder = ['pending', 'assigned', 'in_progress', 'resolved'];
                     $reqKey = in_array($request_->status, ['resolved', 'closed']) ? 'resolved' : $request_->status;
-                    $currentIdx = array_search($reqKey, $statusOrder);
-                    if ($currentIdx === false) $currentIdx = 0;
-                    $progressPct = ($currentIdx / (count($statusOrder) - 1)) * 100;
+                    $currentIdx = $isCancelledReq ? -1 : array_search($reqKey, $statusOrder);
+                    if ($currentIdx === false && !$isCancelledReq) $currentIdx = 0;
+                    $progressPct = ($currentIdx >= 0) ? ($currentIdx / (count($statusOrder) - 1)) * 100 : 0;
                 @endphp
 
                 <div class="py-1 px-0.5">
@@ -489,13 +484,13 @@
                         @foreach($reqSteps as $key => $step)
                         @php
                             $stepIdx = array_search($key, $statusOrder);
-                            $nodeClass = $stepIdx < $currentIdx ? 'completed' : ($stepIdx === $currentIdx ? 'current' : 'upcoming');
+                            $nodeClass = ($currentIdx >= 0 && $stepIdx < $currentIdx) ? 'completed' : ($stepIdx === $currentIdx ? 'current' : 'upcoming');
                         @endphp
                         <div class="tracker-step relative z-10 flex flex-col items-center text-center px-0.5" data-step="{{ $key }}">
                             <div class="step-node {{ $nodeClass }} w-8 h-8 rounded-full border flex items-center justify-center text-xs transition-all duration-300">
-                                <i class="bi {{ $stepIdx < $currentIdx ? 'bi-check-lg' : $step['icon'] }}"></i>
+                                <i class="bi {{ ($currentIdx >= 0 && $stepIdx < $currentIdx) ? 'bi-check-lg' : $step['icon'] }}"></i>
                             </div>
-                            <span class="text-[10.5px] leading-tight mt-1.5 {{ $stepIdx <= $currentIdx ? 'text-[#F6F1E7] font-medium' : 'text-[#6E7788]' }}">
+                            <span class="text-[10.5px] leading-tight mt-1.5 {{ ($currentIdx >= 0 && $stepIdx <= $currentIdx) ? 'text-[#F6F1E7] font-medium' : 'text-[#6E7788]' }}">
                                 {{ $step['label'] }}
                             </span>
                         </div>
@@ -504,23 +499,25 @@
                 </div>
 
                 @php
-                    $reqNextStepHint = match($request_->status) {
-                        'pending'     => 'Request received — Front Desk is reviewing and dispatching the right team.',
-                        'assigned'    => 'A team member has been assigned and will head to Room ' . $room->room_number . ' shortly.',
-                        'in_progress' => 'Our team is actively working on your request right now.',
-                        'resolved', 'closed' => 'Completed! Please rate our service below or message Front Desk if you need anything else.',
-                        default       => 'Live updates will appear here automatically.',
-                    };
+                    $reqNextStepHint = $isCancelledReq
+                        ? 'This request was cancelled. You can submit a new request anytime from Home or Services.'
+                        : match($request_->status) {
+                            'pending'     => 'Request received — Front Desk is reviewing and dispatching the right team.',
+                            'assigned'    => 'A team member has been assigned and will head to Room ' . $room->room_number . ' shortly.',
+                            'in_progress' => 'Our team is actively working on your request right now.',
+                            'resolved', 'closed' => 'Completed! Please rate our service below or message Front Desk if you need anything else.',
+                            default       => 'Live updates will appear here automatically.',
+                        };
                 @endphp
                 @if(!$isEventReq)
-                <div class="px-3.5 py-2.5 rounded-xl bg-white/[0.03] border border-[color:var(--mp-hairline)] text-xs text-[#C8C2B5] flex items-start gap-2 leading-relaxed">
+                <div id="liveReqHintBox" class="px-3.5 py-2.5 rounded-xl bg-white/[0.03] border border-[color:var(--mp-hairline)] text-xs text-[#C8C2B5] flex items-start gap-2 leading-relaxed">
                     <i class="bi bi-info-circle text-[color:var(--mp-gold)] mt-0.5 shrink-0"></i>
-                    <span>{{ $reqNextStepHint }}</span>
+                    <span id="liveReqHintText">{{ $reqNextStepHint }}</span>
                 </div>
                 @endif
 
-                @if($isEventReq && !in_array($request_->status, ['resolved', 'closed'], true))
-                <div class="mp-note">
+                @if($isEventReq)
+                <div id="liveEventHoldNotice" class="mp-note {{ in_array($request_->status, ['resolved', 'closed'], true) ? 'hidden' : '' }}">
                     <i class="bi bi-building-check text-[color:var(--mp-gold)] text-sm mt-0.5 shrink-0"></i>
                     <p class="text-[11.5px] text-[#C8C2B5] leading-relaxed">
                         <strong class="text-[color:var(--mp-gold-bright)]">Visit Front Office (Ground Floor Lobby):</strong>
@@ -533,12 +530,10 @@
                 <div class="pt-3 border-t border-[color:var(--mp-hairline)] space-y-2.5">
                     <div class="flex items-center justify-between gap-2">
                         <span class="text-[11px] font-semibold uppercase tracking-wider text-[#8C94A4]">Request Details</span>
-                        @if(!empty($request_->department))
-                        <span id="liveRequestDept" class="text-[11px] text-[#98A0AE] inline-flex items-center gap-1">
+                        <span id="liveRequestDept" class="text-[11px] text-[#98A0AE] inline-flex items-center gap-1 {{ !empty($request_->department) ? '' : 'hidden' }}">
                             <i class="bi bi-people text-[color:var(--mp-gold)]"></i>
-                            <span>{{ $request_->department }}</span>
+                            <span id="liveRequestDeptText">{{ $request_->department ?? '' }}</span>
                         </span>
-                        @endif
                     </div>
                     <p class="text-[13px] text-[#E7E2D7] leading-relaxed m-0">{{ $request_->description }}</p>
 
@@ -574,9 +569,8 @@
                     @endif
                 </div>
 
-                {{-- Guest Satisfaction Rating (when resolved/closed) --}}
-                @if(in_array($request_->status, ['resolved', 'closed'], true))
-                <div class="p-3.5 rounded-xl bg-[#080C14]/85 border border-[color:var(--mp-line)] space-y-2.5">
+                {{-- Guest Satisfaction Rating (when resolved/non-cancelled closed; auto-revealed live) --}}
+                <div id="liveReqRatingSection" class="p-3.5 rounded-xl bg-[#080C14]/85 border border-[color:var(--mp-line)] space-y-2.5 {{ (!$isCancelledReq && in_array($request_->status, ['resolved', 'closed'], true)) ? '' : 'hidden' }}">
                     @if(!empty($request_->guest_rating))
                         <div class="flex items-center justify-between">
                             <span class="text-xs font-medium text-[#F6F1E7]">Your Rating</span>
@@ -614,7 +608,6 @@
                         </form>
                     @endif
                 </div>
-                @endif
 
             </div>
 
@@ -662,12 +655,10 @@
                     @endif
                 </div>
 
-                @if($isDineInOrder && $order->status === 'ready')
-                <div class="px-3.5 py-2.5 rounded-xl bg-[rgba(201,162,74,0.12)] border border-[color:var(--mp-line)] text-xs text-[#F6F1E7] flex items-start gap-2">
+                <div id="liveDineInReadyBanner" class="px-3.5 py-2.5 rounded-xl bg-[rgba(201,162,74,0.12)] border border-[color:var(--mp-line)] text-xs text-[#F6F1E7] flex items-start gap-2 {{ ($isDineInOrder && $order->status === 'ready') ? '' : 'hidden' }}">
                     <i class="bi bi-bell-fill text-[color:var(--mp-gold-bright)] mt-0.5 shrink-0"></i>
                     <span>Your meal is ready at <strong>Times Square Restaurant (Ground Floor)</strong>. Please head down anytime to be seated!</span>
                 </div>
-                @endif
 
                 @php
                     $orderSteps = [
@@ -720,9 +711,9 @@
                         default     => 'Live updates from Times Square Kitchen appear automatically.',
                     };
                 @endphp
-                <div class="px-3.5 py-2.5 rounded-xl bg-white/[0.03] border border-[color:var(--mp-hairline)] text-xs text-[#C8C2B5] flex items-start gap-2 leading-relaxed">
+                <div id="liveOrderHintBox" class="px-3.5 py-2.5 rounded-xl bg-white/[0.03] border border-[color:var(--mp-hairline)] text-xs text-[#C8C2B5] flex items-start gap-2 leading-relaxed">
                     <i class="bi bi-clock-history text-[color:var(--mp-gold)] mt-0.5 shrink-0"></i>
-                    <span>{{ $orderNextStepHint }}</span>
+                    <span id="liveOrderHintText">{{ $orderNextStepHint }}</span>
                 </div>
 
                 {{-- Order Items Breakdown --}}
@@ -768,22 +759,19 @@
                 </div>
 
                 {{-- Guest Manual Touch to Confirm Order Received (when Ready for Delivery / Dine-In) --}}
-                @if($order->status === 'ready')
-                <form method="POST" action="{{ route('guest.food.received', ['token' => $token, 'ref' => $order->reference_number]) }}">
+                <form id="confirmOrderReceivedCard" method="POST" action="{{ route('guest.food.received', ['token' => $token, 'ref' => $order->reference_number]) }}" class="{{ $order->status === 'ready' ? '' : 'hidden' }}">
                     @csrf
                     <button type="submit" class="w-full py-2.5 rounded-xl bg-[color:var(--mp-gold)] text-[#070B12] text-xs font-bold hover:opacity-95 transition">
                         <i class="bi bi-check2-circle mr-1"></i> {{ $isDineInOrder ? 'Confirm Seated & Served (Complete)' : 'Confirm Order Received (Complete)' }}
                     </button>
                 </form>
-                @endif
 
-                {{-- Guest Dining Rating (when delivered / completed) --}}
-                @if($order->status === 'delivered')
-                <div class="px-3 py-2 rounded-xl bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-between text-xs text-emerald-300">
+                {{-- Guest Dining Rating (when delivered / completed; auto-revealed live) --}}
+                <div id="liveOrdCompletedNotice" class="px-3 py-2 rounded-xl bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-between text-xs text-emerald-300 {{ $order->status === 'delivered' ? '' : 'hidden' }}">
                     <span class="font-semibold"><i class="bi bi-patch-check-fill mr-1"></i> Order Completed &amp; Received</span>
                     <span class="text-[10px] uppercase tracking-wider opacity-80">Locked</span>
                 </div>
-                <div class="p-3.5 rounded-xl bg-[#080C14]/85 border border-[color:var(--mp-line)] space-y-2.5">
+                <div id="liveOrdRatingSection" class="p-3.5 rounded-xl bg-[#080C14]/85 border border-[color:var(--mp-line)] space-y-2.5 {{ $order->status === 'delivered' ? '' : 'hidden' }}">
                     @if(!empty($order->guest_rating))
                         <div class="flex items-center justify-between">
                             <span class="text-xs font-medium text-[#F6F1E7]">Your Dining Rating</span>
@@ -821,7 +809,6 @@
                         </form>
                     @endif
                 </div>
-                @endif
 
             </div>
             @else
@@ -1195,7 +1182,10 @@ function pollGuestStatus() {
             'X-Requested-With': 'XMLHttpRequest'
         }
     })
-    .then(res => res.json())
+    .then(res => {
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        return res.json();
+    })
     .then(data => {
         isTrackPollInFlight = false;
         if (!data || !data.success) return;
@@ -1215,7 +1205,7 @@ function pollGuestStatus() {
                 if (badge) {
                     badge.textContent = item.status_label;
                     badge.setAttribute('data-status', item.status);
-                    badge.classList.toggle('is-done', item.status === 'resolved' || item.status === 'closed');
+                    badge.classList.toggle('is-done', !!item.is_resolved);
                 }
 
                 const bar = document.getElementById('liveRequestProgressBar');
@@ -1233,7 +1223,10 @@ function pollGuestStatus() {
                     const iconEl = node.querySelector('.step-node');
                     iconEl.classList.remove('completed', 'current', 'upcoming');
 
-                    if (idx < item.step_index) {
+                    if (item.step_index < 0) {
+                        iconEl.classList.add('upcoming');
+                        iconEl.innerHTML = `<i class="bi ${reqIconMap[stepKey]}"></i>`;
+                    } else if (idx < item.step_index) {
                         iconEl.classList.add('completed');
                         iconEl.innerHTML = '<i class="bi bi-check-lg"></i>';
                     } else if (idx === item.step_index) {
@@ -1243,7 +1236,34 @@ function pollGuestStatus() {
                         iconEl.classList.add('upcoming');
                         iconEl.innerHTML = `<i class="bi ${reqIconMap[stepKey]}"></i>`;
                     }
+                    const labelSpan = node.querySelector('span');
+                    if (labelSpan) {
+                        const lit = item.step_index >= 0 && idx <= item.step_index;
+                        labelSpan.classList.toggle('text-[#F6F1E7]', lit);
+                        labelSpan.classList.toggle('font-medium', lit);
+                        labelSpan.classList.toggle('text-[#6E7788]', !lit);
+                    }
                 });
+
+                const deptEl = document.getElementById('liveRequestDept');
+                const deptTxt = document.getElementById('liveRequestDeptText');
+                if (deptEl && deptTxt && item.department) {
+                    deptTxt.textContent = item.department;
+                    deptEl.classList.remove('hidden');
+                }
+                const hintEl = document.getElementById('liveReqHintText');
+                if (hintEl && item.next_step_hint) hintEl.textContent = item.next_step_hint;
+                const holdEl = document.getElementById('liveEventHoldNotice');
+                if (holdEl) holdEl.classList.toggle('hidden', !!item.is_terminal);
+                const cancelReqForm = document.getElementById('cancelRequestForm');
+                if (cancelReqForm) cancelReqForm.classList.toggle('hidden', !item.can_cancel);
+                const reqRateSec = document.getElementById('liveReqRatingSection');
+                if (reqRateSec) reqRateSec.classList.toggle('hidden', !item.is_resolved);
+                const chatCntBadge = document.getElementById('detailDeskChatCount');
+                if (chatCntBadge && typeof item.guest_chat_count === 'number') {
+                    chatCntBadge.textContent = String(item.guest_chat_count);
+                    chatCntBadge.classList.toggle('hidden', item.guest_chat_count <= 0);
+                }
 
                 if (Array.isArray(item.messages) && !isSendingGuestMsg) {
                     syncIncomingChatMessages(item.messages);
@@ -1253,7 +1273,7 @@ function pollGuestStatus() {
                 if (badge) {
                     badge.textContent = item.status_label;
                     badge.setAttribute('data-status', item.status);
-                    badge.classList.toggle('is-done', item.status === 'delivered');
+                    badge.classList.toggle('is-done', item.status === 'delivered' || item.status === 'cancelled');
                 }
 
                 const bar = document.getElementById('liveOrderProgressBar');
@@ -1269,7 +1289,10 @@ function pollGuestStatus() {
                     const iconEl = node.querySelector('.step-node');
                     iconEl.classList.remove('completed', 'current', 'upcoming');
 
-                    if (idx < item.step_index) {
+                    if (item.step_index < 0) {
+                        iconEl.classList.add('upcoming');
+                        iconEl.innerHTML = `<i class="bi ${ordIconMap[stepKey]}"></i>`;
+                    } else if (idx < item.step_index) {
                         iconEl.classList.add('completed');
                         iconEl.innerHTML = '<i class="bi bi-check-lg"></i>';
                     } else if (idx === item.step_index) {
@@ -1279,7 +1302,28 @@ function pollGuestStatus() {
                         iconEl.classList.add('upcoming');
                         iconEl.innerHTML = `<i class="bi ${ordIconMap[stepKey]}"></i>`;
                     }
+
+                    const labelSpan = node.querySelector('span');
+                    if (labelSpan) {
+                        const lit = item.step_index >= 0 && idx <= item.step_index;
+                        labelSpan.classList.toggle('text-[#F6F1E7]', lit);
+                        labelSpan.classList.toggle('font-medium', lit);
+                        labelSpan.classList.toggle('text-[#6E7788]', !lit);
+                    }
                 });
+
+                const dineBanner = document.getElementById('liveDineInReadyBanner');
+                if (dineBanner) dineBanner.classList.toggle('hidden', !item.is_dine_in_ready);
+                const ordHint = document.getElementById('liveOrderHintText');
+                if (ordHint && item.next_step_hint) ordHint.textContent = item.next_step_hint;
+                const cancelOrdForm = document.getElementById('cancelOrderForm');
+                if (cancelOrdForm) cancelOrdForm.classList.toggle('hidden', !item.can_cancel);
+                const confirmBtnForm = document.getElementById('confirmOrderReceivedCard');
+                if (confirmBtnForm) confirmBtnForm.classList.toggle('hidden', !item.can_confirm_received);
+                const doneNotice = document.getElementById('liveOrdCompletedNotice');
+                if (doneNotice) doneNotice.classList.toggle('hidden', item.status !== 'delivered');
+                const ordRateSec = document.getElementById('liveOrdRatingSection');
+                if (ordRateSec) ordRateSec.classList.toggle('hidden', item.status !== 'delivered');
             }
         }
 
@@ -1287,39 +1331,75 @@ function pollGuestStatus() {
             showGuestToast(data.live_notification);
         }
 
+        const activePanel = document.getElementById('listPanel-active');
+        const completedPanel = document.getElementById('listPanel-completed');
+        let movedAnyCard = false;
+
+        function syncMasterCard(card, status, statusLabel, pct, isTerminal) {
+            if (!card) return;
+            const el = card.querySelector('.recent-status-badge');
+            if (el) {
+                el.textContent = statusLabel;
+                el.classList.toggle('is-done', !!isTerminal);
+            }
+            const bar = card.querySelector('.track-mini-bar > span');
+            if (bar && pct !== undefined) {
+                bar.style.width = pct + '%';
+            }
+            if (isTerminal && activePanel && completedPanel && activePanel.contains(card)) {
+                const miniBarRow = card.querySelector('.track-mini-bar')?.parentElement;
+                if (miniBarRow) miniBarRow.classList.add('hidden');
+                completedPanel.prepend(card);
+                movedAnyCard = true;
+            }
+        }
+
         if (data.recent_requests) {
             const reqPctMap = { pending: 25, assigned: 50, in_progress: 75, resolved: 100, closed: 100 };
             data.recent_requests.forEach(r => {
                 const safeRef = (window.CSS && typeof CSS.escape === 'function') ? CSS.escape(String(r.reference_number || '')) : String(r.reference_number || '').replace(/"/g, '\\"');
                 const card = document.querySelector(`[data-recent-req="${safeRef}"]`);
-                if (!card) return;
-                const el = card.querySelector('.recent-status-badge');
-                if (el) {
-                    el.textContent = r.status_label;
-                    el.classList.toggle('is-done', ['resolved', 'closed'].includes(r.status));
-                }
-                const bar = card.querySelector('.track-mini-bar > span');
-                if (bar && reqPctMap[r.status] !== undefined) {
-                    bar.style.width = reqPctMap[r.status] + '%';
-                }
+                syncMasterCard(card, r.status, r.status_label, r.progress_pct ?? reqPctMap[r.status], r.is_terminal ?? ['resolved', 'closed'].includes(r.status));
             });
         }
         if (data.recent_orders) {
-            const ordPctMap = { pending: 20, confirmed: 40, preparing: 65, ready: 85, delivered: 100, cancelled: 100 };
+            const ordPctMap = { pending: 20, confirmed: 40, preparing: 65, ready: 85, delivered: 100, cancelled: 0 };
             data.recent_orders.forEach(o => {
                 const safeRef = (window.CSS && typeof CSS.escape === 'function') ? CSS.escape(String(o.reference_number || '')) : String(o.reference_number || '').replace(/"/g, '\\"');
                 const card = document.querySelector(`[data-recent-ord="${safeRef}"]`);
-                if (!card) return;
-                const el = card.querySelector('.recent-status-badge');
-                if (el) {
-                    el.textContent = o.status_label;
-                    el.classList.toggle('is-done', ['delivered', 'cancelled'].includes(o.status));
-                }
-                const bar = card.querySelector('.track-mini-bar > span');
-                if (bar && ordPctMap[o.status] !== undefined) {
-                    bar.style.width = ordPctMap[o.status] + '%';
-                }
+                syncMasterCard(card, o.status, o.status_label, o.progress_pct ?? ordPctMap[o.status], o.is_terminal ?? ['delivered', 'cancelled'].includes(o.status));
             });
+        }
+
+        if (activePanel && completedPanel) {
+            const activeCards = activePanel.querySelectorAll('[data-recent-req], [data-recent-ord]').length;
+            const completedCards = completedPanel.querySelectorAll('[data-recent-req], [data-recent-ord]').length;
+            // If a brand-new ticket was submitted from another panel (e.g. Madi AI drawer) while viewing master list, reload to display it cleanly
+            const hasNewUnrenderedActive = (data.recent_requests || []).some(r => !['resolved', 'closed'].includes(r.status) && !document.querySelector(`[data-recent-req="${(window.CSS && CSS.escape) ? CSS.escape(String(r.reference_number)) : r.reference_number}"]`))
+                || (data.recent_orders || []).some(o => !['delivered', 'cancelled'].includes(o.status) && !document.querySelector(`[data-recent-ord="${(window.CSS && CSS.escape) ? CSS.escape(String(o.reference_number)) : o.reference_number}"]`));
+            if (hasNewUnrenderedActive && !document.querySelector('.is-open, [role="dialog"]:not(.hidden)')) {
+                window.location.reload();
+                return;
+            }
+            const actCntEl = document.getElementById('listCount-active');
+            const cmpCntEl = document.getElementById('listCount-completed');
+            if (actCntEl) {
+                actCntEl.textContent = String(data.active_count ?? activeCards);
+                actCntEl.classList.toggle('hidden', (data.active_count ?? activeCards) <= 0);
+            }
+            if (cmpCntEl && movedAnyCard) {
+                cmpCntEl.textContent = String(completedCards);
+                cmpCntEl.classList.toggle('hidden', completedCards <= 0);
+            }
+            const emptyAct = document.getElementById('listEmpty-active');
+            if (emptyAct) emptyAct.classList.toggle('hidden', activeCards > 0);
+            const emptyCmp = document.getElementById('listEmpty-completed');
+            if (emptyCmp) emptyCmp.classList.toggle('hidden', completedCards > 0);
+        }
+
+        const folioTotalEl = document.getElementById('guestStayFolioTotal');
+        if (folioTotalEl && data.folio_total_formatted) {
+            folioTotalEl.textContent = '₱' + data.folio_total_formatted;
         }
     })
     .catch(() => {
@@ -1329,8 +1409,8 @@ function pollGuestStatus() {
 
 function getHighestKnownGuestMsgId() {
     let maxId = 0;
-    if (typeof knownGuestMsgIds !== 'undefined') {
-        knownGuestMsgIds.forEach(id => {
+    if (typeof knownMessageIds !== 'undefined') {
+        knownMessageIds.forEach(id => {
             const n = Number(id);
             if (Number.isFinite(n) && n > maxId) maxId = n;
         });

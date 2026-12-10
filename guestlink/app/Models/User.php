@@ -59,4 +59,61 @@ class User extends Authenticatable
             })
             ->exists();
     }
+
+    public function hasFrontOfficeAccess(): bool
+    {
+        return !$this->roles()->exists() || $this->hasAnyRole(['admin', 'owner', 'front_desk']);
+    }
+
+    public function isRestaurantOnly(): bool
+    {
+        return $this->roles()->exists()
+            && $this->hasRole('restaurant')
+            && !$this->hasAnyRole(['admin', 'owner', 'front_desk', 'maintenance', 'maintenance_supervisor', 'housekeeping']);
+    }
+
+    public function isMaintenanceOnly(): bool
+    {
+        return $this->roles()->exists()
+            && $this->hasAnyRole(['maintenance', 'maintenance_supervisor'])
+            && !$this->hasAnyRole(['admin', 'owner', 'front_desk', 'housekeeping', 'restaurant']);
+    }
+
+    public function isHousekeepingOnly(): bool
+    {
+        return $this->roles()->exists()
+            && $this->hasRole('housekeeping')
+            && !$this->hasAnyRole(['admin', 'owner', 'front_desk', 'maintenance', 'maintenance_supervisor', 'restaurant']);
+    }
+
+    public function isScopedNonFrontOffice(): bool
+    {
+        return $this->roles()->exists()
+            && !$this->hasAnyRole(['admin', 'owner', 'front_desk'])
+            && $this->hasAnyRole(['maintenance', 'maintenance_supervisor', 'housekeeping']);
+    }
+
+    public function canAccessServiceRequest(ServiceRequest $sr): bool
+    {
+        if ($this->hasFrontOfficeAccess()) {
+            return true;
+        }
+        if ($this->isRestaurantOnly()) {
+            return false;
+        }
+        if ((int) $sr->assigned_to === (int) $this->id) {
+            return true;
+        }
+        $dept = (string) ($sr->department ?? '');
+        if ($this->hasAnyRole(['maintenance', 'maintenance_supervisor'])) {
+            if ($sr->type === 'maintenance' || in_array($dept, ['Maintenance', 'Engineering'], true)) {
+                return true;
+            }
+        }
+        if ($this->hasRole('housekeeping') && $dept === 'Housekeeping') {
+            return true;
+        }
+
+        return false;
+    }
 }

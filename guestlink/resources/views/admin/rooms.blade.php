@@ -55,6 +55,21 @@
 </div>
 
 <div class="table-card">
+    <style>
+        @media (min-width: 992px) and (max-width: 1440px) {
+            #roomsTable th,
+            #roomsTable td {
+                padding: 0.6rem 0.5rem !important;
+                font-size: 0.78rem !important;
+            }
+            #roomsTable th:first-child,
+            #roomsTable td:first-child { padding-left: 0.85rem !important; }
+            #roomsTable th:last-child,
+            #roomsTable td:last-child { padding-right: 0.85rem !important; }
+            #roomsTable .room-actions-wrap { gap: 0.22rem !important; }
+            #roomsTable .room-actions-wrap > * { padding: 0.22rem 0.42rem !important; }
+        }
+    </style>
     <div class="table-responsive">
         <table class="data-table" id="roomsTable">
             <thead>
@@ -80,7 +95,7 @@
                     <td style="font-size:0.82rem; color:#8899AA; white-space:nowrap;">Floor {{ $room->floor }}</td>
                     <td class="d-none d-xxl-table-cell" style="font-size:0.78rem; color:#8899AA; max-width:150px;">{{ $room->description ?: '—' }}</td>
                     <td style="white-space:nowrap;">
-                        <code style="font-size:0.7rem; color:#8899AA;">{{ substr($room->qr_token, 0, 10) }}...</code>
+                        <code style="font-size:0.7rem; color:#8899AA;">{{ substr($room->qr_token, 0, 8) }}...</code>
                         @if(in_array($room->room_number, \App\Models\Room::PERMANENT_QR_ALIASES, true))
                         <span class="badge ms-1" style="background:rgba(201,162,74,0.16); color:#F4DC8B; border:1px solid rgba(201,162,74,0.38); font-size:0.64rem;">
                             <i class="bi bi-lock-fill me-1"></i>Permanent
@@ -95,7 +110,7 @@
                         @endif
                     </td>
                     <td style="white-space:nowrap;">
-                        <div class="d-inline-flex align-items-center gap-1 flex-nowrap">
+                        <div class="d-inline-flex align-items-center gap-1 flex-nowrap room-actions-wrap">
                             {{-- Download Print QR --}}
                             <a href="{{ route('admin.rooms.qr.download', $room) }}" class="btn-gold px-2 py-1" style="font-size:0.72rem; border-radius:6px; white-space:nowrap;" title="Print/Download QR Code">
                                 <i class="bi bi-qr-code"></i> QR

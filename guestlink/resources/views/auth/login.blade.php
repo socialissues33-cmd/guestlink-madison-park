@@ -65,7 +65,7 @@
             opacity: 0;
             background-image:
                 linear-gradient(90deg, rgba(15, 23, 42, 0.10) 0%, rgba(15, 23, 42, 0.03) 48%, rgba(15, 23, 42, 0.0) 74%),
-                linear-gradient(180deg, rgba(255, 255, 255, 0.34) 0%, rgba(255, 255, 255, 0.0) 30%, rgba(15, 23, 42, 0.04) 76%, rgba(15, 23, 42, 0.45) 100%),
+                linear-gradient(180deg, rgba(255, 255, 255, 0.34) 0%, rgba(255, 255, 255, 0.0) 30%, rgba(15, 23, 42, 0.08) 74%, rgba(7, 11, 18, 0.72) 100%),
                 url('{{ asset("images/hotel/madison-entrance-daylight-wide.jpg") }}?v={{ @filemtime(public_path("images/hotel/madison-entrance-daylight-wide.jpg")) }}');
             -webkit-mask-image: linear-gradient(90deg, #000 0%, #000 62%, rgba(0, 0, 0, 0.58) 78%, rgba(0, 0, 0, 0.14) 91%, transparent 100%);
             mask-image: linear-gradient(90deg, #000 0%, #000 62%, rgba(0, 0, 0, 0.58) 78%, rgba(0, 0, 0, 0.14) 91%, transparent 100%);
@@ -332,9 +332,9 @@
             text-shadow: 0 1px 10px rgba(255, 255, 255, 0.92);
         }
         html[data-theme="light"] .stage-bottom div {
-            color: #F1F5F9 !important;
+            color: #F8FAFC !important;
             font-weight: 500;
-            text-shadow: 0 1px 8px rgba(15, 23, 42, 0.85);
+            text-shadow: 0 1px 10px rgba(7, 11, 18, 0.95);
         }
         html[data-theme="light"] .auth-panel {
             background: transparent;
@@ -385,6 +385,9 @@
             border-left-color: #DC2626;
             color: #991B1B;
             font-weight: 500;
+        }
+        html[data-theme="light"] .alert-error i {
+            color: #DC2626 !important;
         }
         html[data-theme="light"] .login-foot-note {
             border-top-color: #E2E8F0;
@@ -478,15 +481,16 @@
             </div>
             @endif
 
-            <form method="POST" action="{{ route('login', [], false) }}" id="loginForm">
+            <form method="POST" action="{{ route('login', [], false) }}" id="loginForm" autocomplete="off">
                 @csrf
                 <div class="field-group">
                     <label for="emailInput" class="field-label">Username or Email</label>
                     <div class="field-wrap">
                         <i class="bi bi-person field-ico"></i>
                         <input type="text" name="email" id="emailInput" class="field-input"
-                               placeholder="Enter username or email" value="{{ old('email') }}"
-                               autocomplete="username" autocapitalize="none" spellcheck="false" required autofocus>
+                               placeholder="Exact username or email (case-sensitive)" value="{{ old('email') }}"
+                               autocomplete="off" aria-autocomplete="none" data-lpignore="true" data-1p-ignore="true"
+                               autocapitalize="none" spellcheck="false" required autofocus>
                     </div>
                 </div>
 
@@ -495,8 +499,8 @@
                     <div class="field-wrap">
                         <i class="bi bi-lock field-ico"></i>
                         <input type="password" name="password" id="passwordInput" class="field-input"
-                               style="padding-right:2.6rem;" placeholder="Enter your password"
-                               autocomplete="current-password" required>
+                               style="padding-right:2.6rem;" placeholder="Enter exact password"
+                               autocomplete="new-password" data-lpignore="true" data-1p-ignore="true" required>
                         <button type="button" class="toggle-pw" onclick="togglePw()" aria-label="Show or hide password">
                             <i class="bi bi-eye" id="pwEye"></i>
                         </button>

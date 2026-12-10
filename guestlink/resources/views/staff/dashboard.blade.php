@@ -99,6 +99,10 @@
 
 @section('content')
 {{-- Clean 4-Card Operational KPI Row --}}
+@php
+    $dashKpiUser = auth()->user();
+    $canSeeOrdersKpi = !$dashKpiUser || $dashKpiUser->hasAnyRole(['admin', 'owner', 'front_desk', 'restaurant']);
+@endphp
 <div class="row g-3 mb-4">
     {{-- Card 1: Pending --}}
     <div class="col-6 col-lg-3">
@@ -142,9 +146,10 @@
         </a>
     </div>
 
-    {{-- Card 4: Active Dining Orders --}}
+    {{-- Card 4: Active Dining Orders (Hidden from Maintenance / Housekeeping personnel) --}}
+    @if($canSeeOrdersKpi)
     <div class="col-6 col-lg-3">
-        <a href="{{ route('food.orders', ['status' => 'pending']) }}" class="stat-card-clickable" title="View Times Square Kitchen Queue">
+        <a href="{{ route('food.orders') }}" class="stat-card-clickable" title="View Times Square Kitchen Queue">
             <div class="stat-card">
                 <div class="d-flex justify-content-between align-items-start">
                     <span class="stat-label">Kitchen Queue</span>
@@ -155,18 +160,18 @@
             </div>
         </a>
     </div>
+    @endif
 </div>
 
-{{-- Compact Urgent Emergency Strip (Shown ONLY when an actual URGENT ticket is active) --}}
-@if($urgentRequests->count() > 0)
-<div class="alert-danger-custom d-flex align-items-center justify-content-between gap-3 flex-wrap mb-4 px-3 py-2.5" id="dashboardUrgentBanner" style="border-radius:12px;">
+{{-- Compact Urgent Emergency Strip (Live-synced via pollStaffNotifications) --}}
+<div class="alert-danger-custom d-flex align-items-center justify-content-between gap-3 flex-wrap mb-4 px-3 py-2.5 {{ $urgentRequests->count() > 0 ? '' : 'd-none' }}" id="dashboardUrgentBanner" style="border-radius:12px;">
     <div class="d-flex align-items-center gap-2.5 min-w-0">
         <i class="bi bi-exclamation-octagon-fill text-danger flex-shrink-0"></i>
         <span style="font-size:0.84rem; font-weight:600;" id="dashboardUrgentQueueCount">
             {{ $urgentRequests->count() }} Urgent {{ $urgentRequests->count() === 1 ? 'Request' : 'Requests' }} Needs Immediate Attention
         </span>
         @if($firstUrg = $urgentRequests->first())
-        <span class="d-none d-md-inline text-truncate" style="font-size:0.8rem; opacity:0.85; max-width:340px;">
+        <span id="dashboardUrgentSnippet" class="d-none d-md-inline text-truncate" style="font-size:0.8rem; opacity:0.85; max-width:340px;">
             &middot; Room {{ $firstUrg->room?->room_number ?? '201' }}: {{ \Illuminate\Support\Str::limit($firstUrg->description, 55) }}
         </span>
         @endif
@@ -175,7 +180,6 @@
         View Urgent &rarr;
     </a>
 </div>
-@endif
 
 @php
     $dashUser = auth()->user();
@@ -213,7 +217,7 @@
                     </a>
                     @endif
                     <a href="{{ route('requests.index', ['period' => 'all']) }}" class="btn-ghost px-2.5 py-1 text-decoration-none" style="font-size:0.75rem;">
-                        All Records ({{ $allRecordsCount ?? 0 }}) &rarr;
+                        All Records (<span id="dashAllRecordsCount">{{ $allRecordsCount ?? 0 }}</span>) &rarr;
                     </a>
                     <a href="{{ route('requests.index') }}" class="btn-ghost px-2.5 py-1 text-decoration-none" style="font-size:0.75rem;">
                         Active Queue &rarr;

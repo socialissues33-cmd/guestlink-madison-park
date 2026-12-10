@@ -277,6 +277,11 @@ class AdminController extends Controller
 
     public function storeUser(Request $request)
     {
+        $request->merge([
+            'username' => $request->filled('username') ? trim((string) $request->input('username')) : null,
+            'email'    => $request->filled('email') ? trim((string) $request->input('email')) : null,
+        ]);
+
         $passwordRule = $request->has('password_confirmation')
             ? 'required|string|min:6|confirmed'
             : 'required|string|min:6';
@@ -291,7 +296,7 @@ class AdminController extends Controller
         ]);
 
         $baseUsername = !empty($validated['username'])
-            ? strtolower(trim($validated['username']))
+            ? trim($validated['username'])
             : (!empty($validated['email'])
                 ? strtolower(explode('@', $validated['email'])[0])
                 : (\Illuminate\Support\Str::slug($validated['name'], '_') ?: 'staff'));
@@ -344,6 +349,11 @@ class AdminController extends Controller
 
     public function updateUser(Request $request, User $user)
     {
+        $request->merge([
+            'username' => $request->filled('username') ? trim((string) $request->input('username')) : null,
+            'email'    => $request->filled('email') ? trim((string) $request->input('email')) : null,
+        ]);
+
         $passwordRule = ($request->filled('password') && $request->has('password_confirmation'))
             ? 'nullable|string|min:6|confirmed'
             : 'nullable|string|min:6';
@@ -377,7 +387,7 @@ class AdminController extends Controller
         }
 
         $baseUsername = !empty($validated['username'])
-            ? strtolower(trim($validated['username']))
+            ? trim($validated['username'])
             : ($user->username ?: (!empty($validated['email']) ? strtolower(explode('@', $validated['email'])[0]) : (\Illuminate\Support\Str::slug($validated['name'], '_') ?: 'staff')));
 
         $username = $baseUsername;

@@ -54,11 +54,12 @@ class AuthenticatedSessionController extends Controller
             'password' => ['required', 'string', 'max:128'],
         ]);
 
-        $loginInput = strtolower(trim($validated['email']));
-        $password   = $validated['password'];
-        $remember   = $request->boolean('remember');
+        $loginInput    = trim((string) $validated['email']);
+        $throttleIdent = strtolower($loginInput);
+        $password      = (string) $validated['password'];
+        $remember      = $request->boolean('remember');
 
-        $inputKey = $this->inputThrottleKey($request, $loginInput);
+        $inputKey = $this->inputThrottleKey($request, $throttleIdent);
         $ipKey    = $this->ipThrottleKey($request);
 
         // 1. Check IP-wide credential-stuffing limit & input-based 5-attempt lockout first
@@ -85,26 +86,28 @@ class AuthenticatedSessionController extends Controller
                 ->onlyInput('email');
         }
 
-        // 2. Resolve user safely by exact email, exact username, or strict alphanumeric email prefix
-        $user = User::where(function ($q) use ($loginInput) {
-            $q->whereRaw('LOWER(email) = ?', [$loginInput])
-              ->orWhereRaw("LOWER(COALESCE(username, '')) = ?", [$loginInput]);
+        // 2. Fetch candidate account cleanly (no partial email-prefix guessing) & require STRICT byte-for-byte exact case match
+        $candidates = User::where(function ($q) use ($throttleIdent) {
+            $q->whereRaw('LOWER(email) = ?', [$throttleIdent])
+              ->orWhereRaw("LOWER(COALESCE(username, '')) = ?", [$throttleIdent]);
+        })->get();
 
-            if (!str_contains($loginInput, '@') && preg_match('/^[a-z0-9._-]+$/', $loginInput)) {
-                $escapedPrefix = addcslashes($loginInput, '%_\\');
-                $q->orWhereRaw("LOWER(email) LIKE ? ESCAPE '\\'", [$escapedPrefix . '@%']);
-            }
-        })->orderByRaw(
-            "CASE WHEN LOWER(email) = ? OR LOWER(COALESCE(username, '')) = ? THEN 0 ELSE 1 END",
-            [$loginInput, $loginInput]
-        )->first();
+        $exactUser = $candidates->first(function (User $u) use ($loginInput): bool {
+            $matchesUsername = $u->username !== null && $u->username !== '' && hash_equals((string) $u->username, $loginInput);
+            $matchesEmail    = $u->email !== null && $u->email !== '' && hash_equals((string) $u->email, $loginInput);
 
-        // 3. Enforce unified per-account 5-attempt lockout (prevents bypassing 5 attempts by switching username <-> email)
-        $userKey = $user ? $this->userThrottleKey($request, $user->id) : null;
+            return $matchesUsername || $matchesEmail;
+        });
+
+        // Unified per-account throttle key tracks both exact hits and wrong-case probes on that account
+        $throttleUser = $exactUser ?? $candidates->first();
+
+        // 3. Enforce unified per-account 5-attempt lockout (prevents bypassing 5 attempts by switching username <-> email or case)
+        $userKey = $throttleUser ? $this->userThrottleKey($request, $throttleUser->id) : null;
         if ($userKey && RateLimiter::tooManyAttempts($userKey, self::MAX_LOGIN_ATTEMPTS)) {
             $seconds = max(1, RateLimiter::availableIn($userKey));
             Log::warning('Staff account login blocked across username/email alias lockout.', [
-                'user_id'     => $user->id,
+                'user_id'     => $throttleUser->id,
                 'ip'          => $request->ip(),
                 'retry_after' => $seconds,
             ]);
@@ -117,12 +120,12 @@ class AuthenticatedSessionController extends Controller
                 ->onlyInput('email');
         }
 
-        // 4. Constant-time password verification (dummy hash prevents timing-based username enumeration)
-        $authenticated = $user
-            ? Hash::check($password, $user->password)
+        // 4. Constant-time exact-case identifier + password verification (dummy hash prevents timing enumeration)
+        $authenticated = $exactUser
+            ? Hash::check($password, $exactUser->password)
             : (Hash::check($password, self::DUMMY_BCRYPT_HASH) && false);
 
-        if (!$authenticated || !$user) {
+        if (!$authenticated || !$exactUser) {
             RateLimiter::hit($inputKey, self::LOCKOUT_SECONDS);
             RateLimiter::hit($ipKey, self::LOCKOUT_SECONDS);
             if ($userKey) {
@@ -136,7 +139,7 @@ class AuthenticatedSessionController extends Controller
 
             Log::warning('Failed staff login attempt.', [
                 'login_input' => $loginInput,
-                'user_id'     => $user?->id,
+                'user_id'     => $throttleUser?->id,
                 'ip'          => $request->ip(),
                 'remaining'   => max(0, $remaining),
             ]);
@@ -163,7 +166,7 @@ class AuthenticatedSessionController extends Controller
             ])->onlyInput('email');
         }
 
-        if ($user->is_active === false) {
+        if ($exactUser->is_active === false) {
             return back()->withErrors([
                 'email' => 'Your account has been deactivated. Please contact the administrator.',
             ])->onlyInput('email');
@@ -176,7 +179,7 @@ class AuthenticatedSessionController extends Controller
         }
         RateLimiter::clear($ipKey);
 
-        Auth::login($user, $remember);
+        Auth::login($exactUser, $remember);
         $request->session()->regenerate();
 
         return redirect()->intended(route('dashboard'));

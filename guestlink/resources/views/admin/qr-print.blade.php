@@ -195,6 +195,7 @@
             border-color: #CBD5E1;
         }
         html[data-theme="light"] .btn-ghost:hover { background: #E2E8F0; color: #0F172A; }
+        html[data-theme="light"] .perm-qr-tag { color: #7A5408 !important; }
 
         @media (max-width: 440px) {
             .card { padding: 1.25rem 1rem; }
@@ -227,7 +228,7 @@
         <div class="room-type">
             {{ $room->room_type }} — Floor {{ $room->floor }}
             @if(in_array($room->room_number, \App\Models\Room::PERMANENT_QR_ALIASES, true))
-                &middot; <span style="color:#E8D08D; font-weight:600;"><i class="bi bi-shield-lock"></i> Permanent Print QR</span>
+                &middot; <span class="perm-qr-tag" style="color:#E8D08D; font-weight:600;"><i class="bi bi-shield-lock"></i> Permanent Print QR</span>
             @endif
         </div>
 
@@ -260,7 +261,7 @@
             </div>
             <div class="url-text no-print">
                 <span style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">{{ $effectivePublicUrl }}</span>
-                <button type="button" onclick="copyToClipboard('{{ $effectivePublicUrl }}')" style="background:rgba(201,168,76,0.2); color:#B5831B; border:1px solid rgba(201,168,76,0.45); border-radius:5px; padding:2px 8px; font-size:0.68rem; font-weight:700; cursor:pointer; flex-shrink:0;">
+                <button type="button" onclick="copyToClipboard({{ \Illuminate\Support\Js::from($effectivePublicUrl) }})" style="background:rgba(201,168,76,0.2); color:#B5831B; border:1px solid rgba(201,168,76,0.45); border-radius:5px; padding:2px 8px; font-size:0.68rem; font-weight:700; cursor:pointer; flex-shrink:0;">
                     Copy
                 </button>
             </div>
@@ -352,7 +353,8 @@
                 URL.revokeObjectURL(url);
 
                 const link = document.createElement('a');
-                link.download = 'MadisonPark-Room-{{ $room->room_number }}-QR.png';
+                const modeTag = currentMode === 'wifi' ? 'WiFi' : 'QR';
+                link.download = `MadisonPark-Room-{{ $room->room_number }}-${modeTag}.png`;
                 link.href = canvas.toDataURL('image/png');
                 link.click();
             };

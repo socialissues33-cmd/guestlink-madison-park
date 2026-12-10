@@ -20,6 +20,71 @@ class FoodOrderController extends Controller
             && !$user->hasAnyRole(['admin', 'owner', 'front_desk', 'restaurant']);
     }
 
+    public function overview()
+    {
+        if ($this->isFoodRestrictedRole()) {
+            return redirect()->route('dashboard')
+                ->with('error', 'Kitchen Overview is restricted to Restaurant, Front Desk, and Admin personnel.');
+        }
+
+        \App\Services\StatusProgressionService::runAutoProgression();
+
+        $todayStart = now()->startOfDay();
+
+        $kpiRow = FoodOrder::selectRaw("
+            COALESCE(SUM(CASE WHEN status = 'pending' THEN 1 ELSE 0 END), 0) AS pending_orders,
+            COALESCE(SUM(CASE WHEN status IN ('confirmed', 'preparing') THEN 1 ELSE 0 END), 0) AS preparing_orders,
+            COALESCE(SUM(CASE WHEN status = 'ready' THEN 1 ELSE 0 END), 0) AS ready_orders,
+            COALESCE(SUM(CASE WHEN status = 'delivered' AND updated_at >= ? THEN 1 ELSE 0 END), 0) AS delivered_today,
+            COALESCE(SUM(CASE WHEN status = 'delivered' AND updated_at >= ? THEN total_amount ELSE 0 END), 0) AS revenue_today,
+            COALESCE(SUM(CASE WHEN created_at >= ? THEN 1 ELSE 0 END), 0) AS orders_today,
+            COUNT(*) AS all_orders_count
+        ", [$todayStart, $todayStart, $todayStart])->first();
+
+        $menuRow = FoodItem::selectRaw("
+            COUNT(*) AS total_dishes,
+            COALESCE(SUM(CASE WHEN is_available = 1 THEN 1 ELSE 0 END), 0) AS in_stock,
+            COALESCE(SUM(CASE WHEN is_available = 0 THEN 1 ELSE 0 END), 0) AS sold_out
+        ")->first();
+
+        $kitchenStats = [
+            'pending_orders'   => (int) ($kpiRow->pending_orders ?? 0),
+            'preparing_orders' => (int) ($kpiRow->preparing_orders ?? 0),
+            'ready_orders'     => (int) ($kpiRow->ready_orders ?? 0),
+            'delivered_today'  => (int) ($kpiRow->delivered_today ?? 0),
+            'revenue_today'    => (float) ($kpiRow->revenue_today ?? 0),
+            'orders_today'     => (int) ($kpiRow->orders_today ?? 0),
+            'all_orders_count' => (int) ($kpiRow->all_orders_count ?? 0),
+            'total_dishes'     => (int) ($menuRow->total_dishes ?? 0),
+            'in_stock'         => (int) ($menuRow->in_stock ?? 0),
+            'sold_out'         => (int) ($menuRow->sold_out ?? 0),
+        ];
+
+        $activeOrders = FoodOrder::with(['room', 'orderItems.foodItem'])
+            ->whereNotIn('status', ['delivered', 'cancelled'])
+            ->latest()
+            ->take(10)
+            ->get();
+
+        $recentOrders = $activeOrders->isNotEmpty()
+            ? $activeOrders
+            : FoodOrder::with(['room', 'orderItems.foodItem'])->latest()->take(8)->get();
+
+        $showingHistoricalFallback = $activeOrders->isEmpty() && $recentOrders->isNotEmpty();
+
+        $soldOutItems = FoodItem::with('category')
+            ->where('is_available', false)
+            ->orderBy('name')
+            ->get();
+
+        return view('staff.food.overview', compact(
+            'kitchenStats',
+            'recentOrders',
+            'showingHistoricalFallback',
+            'soldOutItems'
+        ));
+    }
+
     public function index(Request $request)
     {
         if ($this->isFoodRestrictedRole()) {

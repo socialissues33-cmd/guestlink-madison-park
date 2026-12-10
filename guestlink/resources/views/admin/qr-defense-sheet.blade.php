@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Print 3 Defense Room QR Cards | Madison Park Hotel</title>
+    <script>(function(){try{var t=localStorage.getItem('guestlink_theme');if(t==='light'||t==='dark'){document.documentElement.setAttribute('data-theme',t);}}catch(e){}})();</script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
@@ -161,6 +162,31 @@
             line-height: 0;
         }
         .wifi-mini-box svg { width: 68px !important; height: 68px !important; display: block; }
+        html[data-theme="light"] body { background: #F4F5F7; color: #0F172A; }
+        html[data-theme="light"] .toolbar {
+            background: #FFFFFF;
+            border-color: #D4B464;
+            box-shadow: 0 12px 30px rgba(15, 23, 42, 0.08);
+        }
+        html[data-theme="light"] .toolbar > div:first-child > div:first-child { color: #0F172A !important; }
+        html[data-theme="light"] .toolbar > div:first-child > div:last-child { color: #475569 !important; }
+        html[data-theme="light"] .mode-switch { background: #EEF1F5; border-color: #CBD5E1; }
+        html[data-theme="light"] .mode-btn { color: #475569; }
+        html[data-theme="light"] .btn-ghost { background: #F8FAFC; color: #0F172A; border-color: #CBD5E1; }
+        html[data-theme="light"] .btn-ghost:hover { background: #E2E8F0; }
+        html[data-theme="light"] .qr-card {
+            background: #FFFFFF;
+            border-color: #C49B3E;
+            box-shadow: 0 14px 36px rgba(15, 23, 42, 0.09);
+        }
+        html[data-theme="light"] .hotel-name { color: #0F172A; }
+        html[data-theme="light"] .hotel-sub,
+        html[data-theme="light"] .room-meta { color: #475569; }
+        html[data-theme="light"] .room-pill { background: #FDF7E7; border-color: #C49B3E; color: #5E4005; }
+        html[data-theme="light"] .qr-box { border: 1px solid #E2E8F0; }
+        html[data-theme="light"] .url-chip { background: #F1F5F9; border: 1px solid #CBD5E1; color: #7A5408; }
+        html[data-theme="light"] .wifi-strip { background: #FDF7E7; border-color: #D4B464; color: #0F172A; }
+        html[data-theme="light"] .wifi-strip [style*="color:#" i] { color: #334155 !important; }
         @media print {
             @page { size: landscape; margin: 10mm; }
             body { background: #FFFFFF; color: #000000; padding: 0; }
@@ -188,7 +214,7 @@
                 <i class="bi bi-qr-code-scan me-1" style="color:#C9A24A;"></i> 3-Room Capstone Defense QR Print Sheet
             </div>
             <div style="font-size:0.75rem; color:#98A0AE; margin-top:2px;">
-                Option A Ready: Each card includes <strong>Step 1 Free Wi-Fi Auto-Connect QR ({{ $wifiSsid }})</strong> + <strong>Step 2 Room Portal QR</strong>.
+                Defense Print Sheet ({{ $wifiSsid }}): Each card displays its direct <strong>Room GuestLink Portal QR</strong> (switch between Local Wi-Fi and Public Cloudflare modes).
             </div>
         </div>
 

@@ -651,9 +651,13 @@ function updateCart() {
         }
     }
 
+    const payMethodEl = document.querySelector('input[name="payment_method"]:checked');
+    const payMethodVal = payMethodEl ? payMethodEl.value : 'pay_on_arrival';
+    const finalAmount = payMethodVal === 'charge_to_room' ? (total * 1.10) : total;
+
     document.getElementById('cartCount').textContent = count;
     document.getElementById('cartTotal').textContent  = total.toFixed(2);
-    document.getElementById('finalTotal').textContent = total.toFixed(2);
+    document.getElementById('finalTotal').textContent = finalAmount.toFixed(2);
 
     const floatingBar = document.getElementById('floatingCartBar');
     if (floatingBar) {
@@ -677,7 +681,9 @@ document.querySelectorAll('.qty-btn.minus').forEach(btn => {
     btn.addEventListener('click', () => adjustCartItem(btn.dataset.id, -1));
 });
 
+let cartCloseTimer = null;
 function openCartDrawer() {
+    clearTimeout(cartCloseTimer);
     const backdrop = document.getElementById('cartDrawerBackdrop');
     const sheet    = document.getElementById('cartBottomSheet');
     backdrop.classList.remove('hidden');
@@ -692,7 +698,8 @@ function closeCartDrawer() {
     sheet.classList.add('translate-y-full');
     document.documentElement.style.overflow = '';
     document.body.style.overflow = '';
-    setTimeout(() => {
+    clearTimeout(cartCloseTimer);
+    cartCloseTimer = setTimeout(() => {
         backdrop.classList.add('hidden');
     }, 250);
 }
@@ -831,7 +838,10 @@ function syncOrderPreferences() {
     }
 
     if (totalLabel) {
-        totalLabel.textContent = isDirect ? 'Total' : 'Room Folio Total';
+        totalLabel.textContent = isDirect ? 'Total' : 'Room Folio Total (+10% SC)';
+    }
+    if (typeof updateCart === 'function') {
+        updateCart();
     }
     if (totalSub) {
         if (isDirect) {

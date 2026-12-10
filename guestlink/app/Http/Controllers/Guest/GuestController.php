@@ -113,12 +113,14 @@ class GuestController extends Controller
                     return $room;
                 }
 
-                // Allow explicit demo token shortcuts
+                // Allow demo preview ONLY for authenticated staff previews; otherwise keep unauthenticated demo isolated from live rooms
                 if (in_array($token, ['demo', 'demo-guest-token-secure'], true)) {
-                    $firstActive = Room::where('is_active', true)->first();
-                    if ($firstActive) {
-                        Session::put("guest_room_{$token}", $firstActive->id);
-                        return $firstActive;
+                    if (auth()->check()) {
+                        $firstActive = Room::where('is_active', true)->first();
+                        if ($firstActive) {
+                            Session::put("guest_room_{$token}", $firstActive->id);
+                            return $firstActive;
+                        }
                     }
                 } elseif ($totalRooms > 0) {
                     if (request()->expectsJson()) {
@@ -794,6 +796,7 @@ class GuestController extends Controller
 
                     $foodItems = FoodItem::whereIn('id', array_keys($mergedQuantities))
                         ->where('is_available', true)
+                        ->whereHas('category', fn($c) => $c->where('is_active', true))
                         ->get()
                         ->keyBy('id');
 
@@ -944,12 +947,12 @@ class GuestController extends Controller
             'venue'             => 'required|string|max:100',
             'hall_room'         => 'nullable|string|max:20',
             'event_type'        => 'required|string|max:100',
-            'event_date'        => 'required|date',
+            'event_date'        => 'required|date|after_or_equal:today',
             'time_slot'         => 'required|string|max:100',
             'guest_count'       => 'required|integer|min:1|max:1000',
             'seating_layout'    => 'nullable|string|max:80',
             'catering_package'  => 'nullable|string|max:100',
-            'appointment_date'  => 'nullable|date',
+            'appointment_date'  => 'nullable|date|after_or_equal:today',
             'appointment_time'  => 'nullable|string|max:80',
             'wants_ocular'      => 'nullable|boolean',
             'guest_name'        => 'nullable|string|max:100',
@@ -1290,6 +1293,7 @@ class GuestController extends Controller
             \App\Services\StatusProgressionService::runAutoProgression();
 
             $stayStart = $room->checked_in_at;
+            $stayStartKey = $stayStart ? $stayStart->toIso8601String() : '';
             $clientLastUpdated = (string) $request->query('last_updated', '');
 
             // Fast preliminary room state signature (~2ms) scoped to current stay session
@@ -1299,7 +1303,7 @@ class GuestController extends Controller
             $latestRoomOrdUpdate = FoodOrder::where('room_id', $room->id)
                 ->when($stayStart, fn($q) => $q->where('created_at', '>=', $stayStart))
                 ->max('updated_at') ?? '';
-            $sig = "room_{$room->id}_{$latestRoomReqUpdate}_{$latestRoomOrdUpdate}_{$ref}";
+            $sig = "room_{$room->id}_{$stayStartKey}_{$latestRoomReqUpdate}_{$latestRoomOrdUpdate}_{$ref}";
 
             if (!empty($ref)) {
                 if (str_starts_with($ref, 'REQ-')) {
@@ -1346,12 +1350,13 @@ class GuestController extends Controller
                         ->first();
 
                     if ($reqObj) {
+                        $isCancelled = $reqObj->isGuestCancelled();
                         $mappedStatus = $reqObj->status;
-                        $stepIdx = array_search($mappedStatus, ['pending', 'assigned', 'in_progress', 'resolved']);
+                        $stepIdx = $isCancelled ? -1 : array_search($mappedStatus, ['pending', 'assigned', 'in_progress', 'resolved']);
                         if ($stepIdx === false) {
                             $stepIdx = ($mappedStatus === 'closed') ? 3 : 0;
                         }
-                        $pct = ($stepIdx / 3) * 100;
+                        $pct = ($stepIdx >= 0) ? ($stepIdx / 3) * 100 : 0;
 
                         $latestLog = $reqObj->statusLogs->sortByDesc('id')->first();
 
@@ -1365,20 +1370,37 @@ class GuestController extends Controller
                             'created_at'     => $m->created_at ? $m->created_at->toIso8601String() : null,
                         ]);
 
+                        $reqHint = $isCancelled
+                            ? 'This request was cancelled. You can submit a new request anytime from Home or Services.'
+                            : match($reqObj->status) {
+                                'pending'     => 'Request received — Front Desk is reviewing and dispatching the right team.',
+                                'assigned'    => 'A team member has been assigned and will head to Room ' . $room->room_number . ' shortly.',
+                                'in_progress' => 'Our team is actively working on your request right now.',
+                                'resolved', 'closed' => 'Completed! Please rate our service below or message Front Desk if you need anything else.',
+                                default       => '',
+                            };
+
                         $trackedData = [
                             'type'             => 'request',
                             'is_event'         => $reqObj->isEventInquiry(),
+                            'is_cancelled'     => $isCancelled,
                             'reference_number' => $reqObj->reference_number,
                             'status'           => $reqObj->status,
-                            'status_label'     => $reqObj->display_status,
-                            'status_badge'     => $reqObj->status_badge ?? 'primary',
+                            'status_label'     => $isCancelled ? 'Cancelled' : $reqObj->display_status,
+                            'status_badge'     => $isCancelled ? 'danger' : ($reqObj->status_badge ?? 'primary'),
                             'step_index'       => $stepIdx,
                             'progress_pct'     => round($pct),
                             'priority'         => $reqObj->priority,
-                            'department'       => $reqObj->department,
+                            'department'       => $reqObj->department ?? ($reqObj->type === 'maintenance' ? 'Maintenance' : 'Front Desk'),
+                            'next_step_hint'   => $reqHint,
+                            'can_cancel'       => in_array($reqObj->status, ['pending', 'assigned'], true),
+                            'can_rate'         => !$isCancelled && in_array($reqObj->status, ['resolved', 'closed'], true) && empty($reqObj->guest_rating),
+                            'has_rating'       => !empty($reqObj->guest_rating),
                             'latest_note'      => $latestLog?->notes ?? '',
                             'updated_at_human' => $reqObj->updated_at ? $reqObj->updated_at->diffForHumans() : 'Just now',
-                            'is_resolved'      => in_array($reqObj->status, ['resolved', 'closed']),
+                            'is_resolved'      => !$isCancelled && in_array($reqObj->status, ['resolved', 'closed']),
+                            'is_terminal'      => in_array($reqObj->status, ['resolved', 'closed']),
+                            'guest_chat_count' => $messagesList->count(),
                             'messages'         => $messagesList,
                         ];
                     }
@@ -1399,55 +1421,143 @@ class GuestController extends Controller
 
                         $latestLog = $ordObj->statusLogs->sortByDesc('id')->first();
 
+                        $isDineInOrder = method_exists($ordObj, 'isDineIn') && $ordObj->isDineIn();
+                        $ordHint = match($ordObj->status) {
+                            'pending'   => 'Order received — waiting for Times Square Kitchen to confirm (usually 2–3 mins).',
+                            'confirmed' => 'Kitchen confirmed your order and queued it for our chefs.',
+                            'preparing' => 'Our chefs are freshly cooking your dishes now (~15–20 mins).',
+                            'ready'     => $isDineInOrder
+                                ? 'Your meal is plated and waiting for you at Times Square Restaurant (Ground Floor)!'
+                                : 'Your order is freshly packed and on its way to Room ' . $room->room_number . '!',
+                            'delivered' => 'Delivered & completed! Enjoy your meal — rate your dining experience below.',
+                            'cancelled' => 'This order has been cancelled and will not be billed.',
+                            default     => '',
+                        };
+
                         $trackedData = [
-                            'type'             => 'order',
-                            'reference_number' => $ordObj->reference_number,
-                            'status'           => $ordObj->status,
-                            'status_label'     => ucfirst($ordObj->status),
-                            'status_badge'     => $ordObj->status_badge ?? 'primary',
-                            'step_index'       => $stepIdx,
-                            'progress_pct'     => round($pct),
-                            'total_amount'     => number_format($ordObj->total_amount, 2),
-                            'latest_note'      => $latestLog?->notes ?? '',
-                            'updated_at_human' => $ordObj->updated_at ? $ordObj->updated_at->diffForHumans() : 'Just now',
-                            'is_resolved'      => in_array($ordObj->status, ['ready', 'delivered']),
+                            'type'                 => 'order',
+                            'reference_number'     => $ordObj->reference_number,
+                            'status'               => $ordObj->status,
+                            'status_label'         => ucfirst($ordObj->status),
+                            'status_badge'         => $ordObj->status_badge ?? 'primary',
+                            'step_index'           => $stepIdx,
+                            'progress_pct'         => round($pct),
+                            'next_step_hint'       => $ordHint,
+                            'is_dine_in'           => $isDineInOrder,
+                            'is_dine_in_ready'     => $isDineInOrder && $ordObj->status === 'ready',
+                            'can_cancel'           => $ordObj->status === 'pending',
+                            'can_confirm_received' => $ordObj->status === 'ready',
+                            'can_rate'             => $ordObj->status === 'delivered' && empty($ordObj->guest_rating),
+                            'has_rating'           => !empty($ordObj->guest_rating),
+                            'is_cancelled'         => $ordObj->status === 'cancelled',
+                            'is_terminal'          => in_array($ordObj->status, ['delivered', 'cancelled']),
+                            'total_amount'         => number_format($ordObj->total_amount, 2),
+                            'latest_note'          => $latestLog?->notes ?? '',
+                            'updated_at_human'     => $ordObj->updated_at ? $ordObj->updated_at->diffForHumans() : 'Just now',
+                            'is_resolved'          => in_array($ordObj->status, ['ready', 'delivered']),
                         ];
                     }
                 }
             }
 
-            // Fetch room's recent requests (for active badge counts and activity list)
+            // Fetch room's recent requests & orders (matches track() 15-item cap)
             $stayStart = $room->checked_in_at;
-            $recentReqs = ServiceRequest::with('category')
+            $recentReqModels = ServiceRequest::with('category')
                 ->where('room_id', $room->id)
                 ->when($stayStart, fn($q) => $q->where('created_at', '>=', $stayStart))
                 ->latest()
-                ->take(5)
-                ->get()
-                ->map(fn($r) => [
-                    'reference_number' => $r->reference_number,
-                    'type'             => $r->type,
-                    'description'      => \Illuminate\Support\Str::limit($r->description, 40),
-                    'status'           => $r->status,
-                    'status_label'     => $r->display_status,
-                    'status_badge'     => $r->status_badge ?? 'primary',
-                    'updated_at_human' => $r->updated_at ? $r->updated_at->diffForHumans() : 'Just now',
-                ]);
+                ->take(15)
+                ->get();
 
-            // Fetch room's recent food orders
-            $recentOrds = FoodOrder::where('room_id', $room->id)
+            $recentOrdModels = FoodOrder::where('room_id', $room->id)
                 ->when($stayStart, fn($q) => $q->where('created_at', '>=', $stayStart))
                 ->latest()
-                ->take(5)
-                ->get()
-                ->map(fn($o) => [
-                    'reference_number' => $o->reference_number,
-                    'status'           => $o->status,
-                    'status_label'     => ucfirst($o->status),
-                    'status_badge'     => $o->status_badge ?? 'primary',
-                    'total_amount'     => number_format($o->total_amount, 2),
-                    'updated_at_human' => $o->updated_at ? $o->updated_at->diffForHumans() : 'Just now',
-                ]);
+                ->take(15)
+                ->get();
+
+            $recentReqs = $recentReqModels->map(fn($r) => [
+                'reference_number' => $r->reference_number,
+                'type'             => $r->type,
+                'is_event'         => $r->isEventInquiry(),
+                'description'      => \Illuminate\Support\Str::limit($r->description, 40),
+                'status'           => $r->status,
+                'status_label'     => $r->display_status,
+                'status_badge'     => $r->status_badge ?? 'primary',
+                'is_terminal'      => in_array($r->status, ['resolved', 'closed'], true),
+                'progress_pct'     => match ($r->status) {
+                    'resolved', 'closed' => 100,
+                    'in_progress' => 68,
+                    'assigned' => 36,
+                    default => 14,
+                },
+                'updated_at_human' => $r->updated_at ? $r->updated_at->diffForHumans() : 'Just now',
+                'url'              => route('guest.track', ['token' => $token, 'ref' => $r->reference_number]),
+            ]);
+
+            $recentOrds = $recentOrdModels->map(fn($o) => [
+                'reference_number' => $o->reference_number,
+                'status'           => $o->status,
+                'status_label'     => ucfirst($o->status),
+                'status_badge'     => $o->status_badge ?? 'primary',
+                'is_terminal'      => in_array($o->status, ['delivered', 'cancelled'], true),
+                'is_cancelled'     => $o->status === 'cancelled',
+                'progress_pct'     => match ($o->status) {
+                    'delivered' => 100,
+                    'ready'     => 78,
+                    'preparing' => 54,
+                    'confirmed' => 30,
+                    'cancelled' => 0,
+                    default     => 14,
+                },
+                'total_amount'     => number_format((float) $o->total_amount, 2),
+                'updated_at_human' => $o->updated_at ? $o->updated_at->diffForHumans() : 'Just now',
+                'url'              => route('guest.track', ['token' => $token, 'ref' => $o->reference_number]),
+            ]);
+
+            $activeReqCount = ServiceRequest::where('room_id', $room->id)
+                ->when($stayStart, fn($q) => $q->where('created_at', '>=', $stayStart))
+                ->whereNotIn('status', ['resolved', 'closed'])
+                ->count();
+            $activeOrdCount = FoodOrder::where('room_id', $room->id)
+                ->when($stayStart, fn($q) => $q->where('created_at', '>=', $stayStart))
+                ->whereNotIn('status', ['delivered', 'cancelled'])
+                ->count();
+            $activeCount = $activeReqCount + $activeOrdCount;
+
+            // Match Suite Dining Bill calculation identically (delivered + charge_to_room orders + 10% SC)
+            $deliveredRoomCharged = FoodOrder::where('room_id', $room->id)
+                ->when($stayStart, fn($q) => $q->where('created_at', '>=', $stayStart))
+                ->where('status', 'delivered')
+                ->where('payment_method', 'charge_to_room')
+                ->sum('total_amount');
+            $folioTotal = round(((float) $deliveredRoomCharged) * 1.10, 2);
+
+            $activeReqLatest = $recentReqModels->first(fn($r) => !in_array($r->status, ['resolved', 'closed'], true));
+            $activeOrdLatest = $recentOrdModels->first(fn($o) => !in_array($o->status, ['delivered', 'cancelled'], true));
+            $liveHighlight = null;
+            $hlItem = null;
+            if ($activeReqLatest && $activeOrdLatest) {
+                $hlItem = $activeOrdLatest->updated_at >= $activeReqLatest->updated_at ? $activeOrdLatest : $activeReqLatest;
+            } elseif ($activeOrdLatest || $activeReqLatest) {
+                $hlItem = $activeOrdLatest ?? $activeReqLatest;
+            }
+            if ($hlItem instanceof FoodOrder) {
+                $liveHighlight = [
+                    'type'         => 'order',
+                    'title'        => 'In-Room Dining Order',
+                    'status'       => $hlItem->status,
+                    'status_label' => ucfirst($hlItem->status),
+                    'url'          => route('guest.track', ['token' => $token, 'ref' => $hlItem->reference_number]),
+                ];
+            } elseif ($hlItem instanceof ServiceRequest) {
+                $liveHighlight = [
+                    'type'         => $hlItem->type,
+                    'title'        => $hlItem->isEventInquiry() ? 'Event & Hall Inquiry' : ($hlItem->type === 'maintenance' ? 'Room Repair Request' : 'Guest Service Request'),
+                    'status'       => $hlItem->status,
+                    'status_label' => $hlItem->display_status,
+                    'url'          => route('guest.track', ['token' => $token, 'ref' => $hlItem->reference_number]),
+                ];
+            }
 
             // Check if any status transition log occurred for this room within the last 15 seconds (excluding initial guest submission)
             $recentReqLog = RequestStatusLog::with('serviceRequest.category')
@@ -1531,12 +1641,15 @@ class GuestController extends Controller
             }
 
             $payload = [
-                'success'           => true,
-                'room_number'       => $room->room_number,
-                'tracked_item'      => $trackedData,
-                'recent_requests'   => $recentReqs,
-                'recent_orders'     => $recentOrds,
-                'live_notification' => $liveNotification,
+                'success'               => true,
+                'room_number'           => $room->room_number,
+                'active_count'          => $activeCount,
+                'folio_total_formatted' => number_format((float) $folioTotal, 2),
+                'live_highlight'        => $liveHighlight,
+                'tracked_item'          => $trackedData,
+                'recent_requests'       => $recentReqs,
+                'recent_orders'         => $recentOrds,
+                'live_notification'     => $liveNotification,
             ];
 
             $payload['changed']      = true;
@@ -1582,14 +1695,9 @@ class GuestController extends Controller
             $serviceRequest = ServiceRequest::with('room')
                 ->where('room_id', $room->id)
                 ->when($stayStart, fn($q) => $q->where('created_at', '>=', $stayStart))
-                ->where('status', '!=', 'closed')
+                ->whereNotIn('status', ['resolved', 'closed'])
                 ->latest()
-                ->first()
-                ?? ServiceRequest::with('room')
-                    ->where('room_id', $room->id)
-                    ->when($stayStart, fn($q) => $q->where('created_at', '>=', $stayStart))
-                    ->latest()
-                    ->first();
+                ->first();
         }
 
         if (!$serviceRequest) {
@@ -2465,7 +2573,7 @@ class GuestController extends Controller
                 ->when($room->checked_in_at, fn($q) => $q->where('created_at', '>=', $room->checked_in_at))
                 ->first();
 
-            if (!$record || !in_array($record->status, ['resolved', 'closed'], true)) {
+            if (!$record || !in_array($record->status, ['resolved', 'closed'], true) || $record->isGuestCancelled()) {
                 return back()->with('error', 'You can rate a request once it is resolved.');
             }
         } else {
@@ -2477,6 +2585,11 @@ class GuestController extends Controller
             if (!$record || $record->status !== 'delivered') {
                 return back()->with('error', 'You can rate an order once it is delivered.');
             }
+        }
+
+        if (!empty($record->guest_rating)) {
+            return redirect()->route('guest.track', ['token' => $token, 'ref' => $refCode])
+                ->with('error', 'Thank you — you have already submitted a rating for this record.');
         }
 
         $record->update([

@@ -69,11 +69,10 @@
            class="relative flex flex-col items-center justify-center min-h-[50px] rounded-xl transition-colors {{ $trackOn ? 'text-[color:var(--mp-gold-bright)] bg-[rgba(201,162,74,0.08)]' : 'text-[#8C94A4] hover:text-[#F6F1E7]' }}">
             <span class="relative inline-flex items-center justify-center mb-1">
                 <i class="bi {{ $trackOn ? 'bi-clipboard2-check-fill' : 'bi-clipboard2-check' }} text-[1.1rem] leading-none" aria-hidden="true"></i>
-                @if($__activeTrackCount > 0)
-                <span class="absolute -top-1.5 -right-2.5 min-w-[16px] h-[16px] px-1 rounded-full bg-[#C9A24A] text-[#141006] text-[9.5px] font-bold leading-none inline-flex items-center justify-center mp-num">
+                <span id="navTrackBadge"
+                      class="absolute -top-0.5 -right-2.5 min-w-[16px] h-[16px] px-1 rounded-full bg-[#C9A24A] text-[#141006] text-[9.5px] font-bold leading-none inline-flex items-center justify-center mp-num {{ $__activeTrackCount > 0 ? '' : 'hidden' }}">
                     {{ $__activeTrackCount > 9 ? '9+' : $__activeTrackCount }}
                 </span>
-                @endif
             </span>
             <span class="text-[11px] tracking-[0.02em] leading-none {{ $trackOn ? 'font-semibold' : 'font-medium' }}">Track</span>
             @if($trackOn)<span class="absolute top-0 left-1/2 -translate-x-1/2 w-6 h-[2px] rounded-full" style="background:var(--mp-gold)"></span>@endif

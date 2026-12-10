@@ -178,7 +178,7 @@
     $currAuthUser = auth()->user();
     $isFrontOffice = !$currAuthUser
         || !$currAuthUser->roles()->exists()
-        || $currAuthUser->hasAnyRole(['admin', 'owner', 'front_desk', 'staff']);
+        || $currAuthUser->hasAnyRole(['admin', 'owner', 'front_desk']);
     $isEventInquiry = $serviceRequest->isEventInquiry();
     $prioLower = strtolower($serviceRequest->priority ?? '');
     $stageSteps = $isEventInquiry
@@ -283,7 +283,7 @@
         @csrf
         <input type="hidden" name="status" value="in_progress">
         <input type="hidden" name="notes" value="Dispatched immediately via urgent alert bar">
-        <button type="submit" class="btn btn-sm px-3 py-1 d-inline-flex align-items-center gap-1" style="font-size:0.74rem; font-weight:700; border-radius:999px; background:rgba(244,63,94,0.22); border:1px solid rgba(244,63,94,0.5); color:#fff;">
+        <button type="submit" class="btn btn-danger btn-sm px-3 py-1 d-inline-flex align-items-center gap-1" style="font-size:0.74rem; font-weight:700; border-radius:999px; background:#DC2626; border:1px solid #B91C1C; color:#FFFFFF !important;">
             <i class="bi bi-lightning-charge-fill"></i> Dispatch Now
         </button>
     </form>
@@ -786,7 +786,7 @@
                         <div class="text-truncate" style="font-weight:700; color:#F6F1E7; font-size:0.92rem;">
                             Room {{ $serviceRequest->room?->room_number ?? '201' }}
                         </div>
-                        <div style="font-size:0.72rem; color:#8C94A4;">
+                        <div style="font-size:0.72rem; color:#8C94A4; white-space:nowrap;">
                             {{ $serviceRequest->room?->room_type ?? 'Standard' }} &middot; Floor {{ $serviceRequest->room?->floor ?? 1 }}
                         </div>
                     </div>
@@ -1562,8 +1562,13 @@ function pollStaffTicketMessages() {
     if (document.hidden || isSendingStaffMsg || isTicketChatPollInFlight) return;
     isTicketChatPollInFlight = true;
 
+    const chatCard = document.getElementById('staffChatCard');
+    const isChatOpen = !!(chatCard && !chatCard.classList.contains('d-none'));
     const maxId = getHighestKnownStaffMsgId();
-    const pollUrl = maxId > 0 ? `${staffMessagesUrl}?since_id=${maxId}` : staffMessagesUrl;
+    const qs = [];
+    if (maxId > 0) qs.push(`since_id=${maxId}`);
+    if (!isChatOpen) qs.push('mark_read=0');
+    const pollUrl = qs.length > 0 ? `${staffMessagesUrl}?${qs.join('&')}` : staffMessagesUrl;
 
     fetch(pollUrl, {
         cache: 'no-store',
@@ -1807,6 +1812,8 @@ function toggleFloatingStaffChat(open) {
         }
         const input = document.getElementById('staffMessageInput');
         if (input) setTimeout(() => input.focus(), 80);
+        // Mark any unread guest messages as read now that staff actually opened the dock
+        setTimeout(() => { if (typeof pollStaffTicketMessages === 'function') pollStaffTicketMessages(); }, 120);
     } else {
         card.classList.add('d-none');
         launcher.classList.remove('d-none');
@@ -1832,5 +1839,46 @@ document.addEventListener('keydown', (e) => {
         }
     }
 });
+@php
+    $initReqSig = implode('|', [
+        $serviceRequest->status ?? '',
+        strtolower($serviceRequest->priority ?? ''),
+        $serviceRequest->department ?? '',
+        (string) ($serviceRequest->assigned_to ?? ''),
+        $serviceRequest->aiTriage?->status ?? '',
+    ]);
+@endphp
+// Cross-role live status/assignment/AI triage/timeline sync for ALL viewers (FO, Maintenance, Housekeeping, Admin)
+(() => {
+    const trackedReqRef = @json($serviceRequest->reference_number);
+    let knownReqStateSig = @json($initReqSig);
+    let reqReloadScheduled = false;
+
+    window.addEventListener('staffPollUpdated', (ev) => {
+        const data = ev.detail;
+        if (!data || reqReloadScheduled) return;
+        const match = (data.updated_requests || []).find(r => r && r.reference_number === trackedReqRef);
+        if (!match) return;
+
+        const nextSig = [
+            match.status || '',
+            String(match.priority || '').toLowerCase(),
+            match.department || '',
+            String(match.assigned_to || ''),
+            match.ai_status || '',
+        ].join('|');
+
+        if (nextSig !== knownReqStateSig) {
+            knownReqStateSig = nextSig;
+            const activeEl = document.activeElement;
+            const isEditing = activeEl && (activeEl.tagName === 'INPUT' || activeEl.tagName === 'TEXTAREA' || activeEl.tagName === 'SELECT');
+            const hasOpenModal = !!document.querySelector('.modal.show');
+            if (!isEditing && !hasOpenModal) {
+                reqReloadScheduled = true;
+                setTimeout(() => window.location.reload(), 450);
+            }
+        }
+    });
+})();
 </script>
 @endpush

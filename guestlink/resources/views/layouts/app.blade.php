@@ -11,6 +11,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>@yield('title', 'Dashboard') – GuestLink Staff</title>
     <script>(function(){try{var acctTheme=@json($__savedTheme);var acctCol=@json($__savedSidebarCollapsed);document.documentElement.setAttribute('data-theme',acctTheme);localStorage.setItem('guestlink_theme',acctTheme);localStorage.setItem('guestlink_sidebar_collapsed',acctCol?'1':'0');if(acctCol&&window.innerWidth>992){document.documentElement.classList.add('sidebar-collapsed');}}catch(e){}})();</script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -249,7 +250,7 @@
             border-bottom: 1px solid var(--border);
             padding: 0.75rem 1.5rem;
             display: flex; align-items: center; justify-content: space-between;
-            position: sticky; top: 0; z-index: 50;
+            position: sticky; top: 0; z-index: 1055;
             backdrop-filter: blur(16px);
             -webkit-backdrop-filter: blur(16px);
             box-shadow: 0 4px 20px rgba(0,0,0,0.25);
@@ -665,8 +666,8 @@
 
         /* ── KDS Stepper ───────────────────────────────────────────────── */
         .stepper-track { display: flex; align-items: flex-start; justify-content: space-between; position: relative; margin: 1.5rem 0; }
-        .stepper-line { position: absolute; top: 18px; left: 20px; right: 20px; height: 3px; background: rgba(255,255,255,0.1); z-index: 1; }
-        .stepper-progress { position: absolute; top: 18px; left: 20px; height: 3px; background: linear-gradient(90deg, #C9A84C, #22c55e); z-index: 2; transition: width 0.4s ease; }
+        .stepper-line { position: absolute; top: 18px; left: 10%; right: 10%; height: 3px; background: rgba(255,255,255,0.1); z-index: 1; }
+        .stepper-progress { position: absolute; top: 18px; left: 10%; height: 3px; background: linear-gradient(90deg, #C9A84C, #22c55e); z-index: 2; transition: width 0.4s ease; }
         .step-item { position: relative; z-index: 3; display: flex; flex-direction: column; align-items: center; text-align: center; flex: 1; min-width: 0; padding: 0 2px; }
         .step-circle { width: 38px; height: 38px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 0.85rem; font-weight: 700; background: #0D1726; border: 2px solid rgba(255,255,255,0.2); color: var(--muted); transition: all 0.3s; }
         .step-item.active .step-circle { border-color: var(--gold); background: var(--gold); color: #0B1422; box-shadow: 0 0 15px rgba(201,168,76,0.5); }
@@ -684,9 +685,79 @@
         @keyframes pulseDot { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.4; transform: scale(1.3); } }
         .pulse-dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; animation: pulseDot 1.8s infinite; }
 
-        /* ── Flash Alert ───────────────────────────────────────────────── */
-        .alert-success-custom { background: rgba(34,197,94,0.12); border: 1px solid rgba(34,197,94,0.35); color: #86efac; border-radius: 12px; }
-        .alert-danger-custom  { background: rgba(239,68,68,0.12);  border: 1px solid rgba(239,68,68,0.35);  color: #fca5a5; border-radius: 12px; }
+        /* ── Flash Alert (Floating Auto-Dismiss Toast) ───────────────── */
+        .staff-flash-container {
+            position: fixed;
+            top: 76px;
+            right: 24px;
+            z-index: 1096;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            max-width: 420px;
+            width: calc(100vw - 48px);
+            pointer-events: none;
+        }
+        @media (max-width: 768px) {
+            .staff-flash-container {
+                top: 70px;
+                right: 14px;
+                width: calc(100vw - 28px);
+            }
+        }
+        .alert-success-custom {
+            background: rgba(8, 30, 22, 0.94);
+            border: 1px solid rgba(34, 197, 94, 0.42);
+            color: #86efac;
+            border-radius: 12px;
+        }
+        .alert-danger-custom {
+            background: rgba(38, 13, 19, 0.95);
+            border: 1px solid rgba(239, 68, 68, 0.42);
+            color: #fca5a5;
+            border-radius: 12px;
+        }
+        .staff-flash-alert {
+            pointer-events: auto;
+            position: relative;
+            overflow: hidden;
+            margin: 0 !important;
+            padding: 0.78rem 2.4rem 0.85rem 1rem !important;
+            font-size: 0.84rem;
+            line-height: 1.4;
+            box-shadow: 0 14px 36px rgba(0, 0, 0, 0.55);
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+            transition: opacity 0.28s ease, transform 0.28s ease;
+            animation: staffFlashIn 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+        .staff-flash-alert.is-leaving {
+            opacity: 0 !important;
+            transform: translateY(-8px) scale(0.98) !important;
+        }
+        .staff-flash-alert .btn-close {
+            padding: 0.92rem 0.9rem !important;
+            font-size: 0.72rem;
+        }
+        .flash-timer-bar {
+            position: absolute;
+            left: 0;
+            bottom: 0;
+            height: 2.5px;
+            width: 100%;
+            transform-origin: left center;
+            opacity: 0.72;
+        }
+        .alert-success-custom .flash-timer-bar { background: #34d399; }
+        .alert-danger-custom  .flash-timer-bar { background: #f87171; }
+        @keyframes staffFlashIn {
+            from { opacity: 0; transform: translateY(-10px) scale(0.97); }
+            to   { opacity: 1; transform: translateY(0) scale(1); }
+        }
+        @keyframes flashShrink {
+            from { transform: scaleX(1); }
+            to   { transform: scaleX(0); }
+        }
 
         /* ── Animations ────────────────────────────────────────────────── */
         @keyframes fadeInUp { from { opacity:0; transform:translateY(12px); } to { opacity:1; transform:translateY(0); } }
@@ -712,10 +783,10 @@
         }
         /* Ensure Bootstrap modals & backdrops always cover the sidebar and topbar cleanly */
         .modal-backdrop {
-            z-index: 1050 !important;
+            z-index: 1060 !important;
         }
         .modal {
-            z-index: 1055 !important;
+            z-index: 1065 !important;
         }
         .sidebar-backdrop.show {
             display: block;
@@ -977,6 +1048,9 @@
         } elseif ($isHousekeeping && !$isAdmin && !$isFrontDesk && !$isMaintenance && $authUserObj) {
             $srScopeWhere = "(department = 'Housekeeping' OR assigned_to = ?)";
             $srScopeBindings[] = $authUserObj->id;
+        } elseif (($isMaintenance || $isHousekeeping) && !$isAdmin && !$isFrontDesk && $authUserObj) {
+            $srScopeWhere = "(type = 'maintenance' OR department IN ('Maintenance', 'Engineering', 'Housekeeping') OR assigned_to = ?)";
+            $srScopeBindings[] = $authUserObj->id;
         }
 
         $sidebarCounts = \Illuminate\Support\Facades\DB::selectOne("
@@ -1068,7 +1142,7 @@
                 <span>Kitchen & Dining</span>
                 <span class="badge py-0 px-1" style="font-size:0.6rem; background:rgba(201,168,76,0.22); color:#E8D08D; border:1px solid rgba(201,168,76,0.4);">KDS</span>
             </div>
-            <a href="{{ route('dashboard') }}" class="nav-item {{ request()->routeIs('dashboard') ? 'active' : '' }}">
+            <a href="{{ route('food.overview') }}" class="nav-item {{ request()->routeIs('food.overview') ? 'active' : '' }}">
                 <i class="bi bi-speedometer2"></i>
                 <span>Kitchen Overview</span>
             </a>
@@ -1343,36 +1417,49 @@
         </div>
     </div>
 
-    @if(session('success'))
-    <div class="alert alert-success-custom alert-dismissible fade show mx-3 mt-3 mb-0" role="alert">
-        <i class="bi bi-check-circle me-2"></i> {{ session('success') }}
-        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="alert"></button>
-    </div>
-    @endif
-    @if(session('error'))
-    <div class="alert alert-danger-custom alert-dismissible fade show mx-3 mt-3 mb-0" role="alert">
-        <i class="bi bi-exclamation-triangle me-2"></i> {{ session('error') }}
-        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="alert"></button>
-    </div>
-    @endif
-    @if($errors->any())
-    <div class="alert alert-danger-custom alert-dismissible fade show mx-3 mt-3 mb-0" role="alert">
-        <div class="d-flex align-items-start gap-2">
-            <i class="bi bi-exclamation-circle mt-1 flex-shrink-0"></i>
-            <div>
-                @if($errors->count() === 1)
-                    {{ $errors->first() }}
-                @else
-                    <div class="fw-semibold mb-1">Please review the following issues:</div>
-                    <ul class="mb-0 ps-3">
-                        @foreach($errors->all() as $errMsg)
-                            <li>{{ $errMsg }}</li>
-                        @endforeach
-                    </ul>
-                @endif
+    @if(session('success') || session('error') || $errors->any())
+    <div class="staff-flash-container" id="staffFlashContainer" aria-live="polite">
+        @if(session('success'))
+        <div class="alert alert-success-custom alert-dismissible fade show staff-flash-alert" data-auto-dismiss="2400" role="alert">
+            <div class="d-flex align-items-center gap-2">
+                <i class="bi bi-check-circle-fill flex-shrink-0"></i>
+                <span>{{ session('success') }}</span>
             </div>
+            <button type="button" class="btn-close btn-close-white" data-bs-dismiss="alert" aria-label="Close"></button>
+            <div class="flash-timer-bar"></div>
         </div>
-        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="alert"></button>
+        @endif
+        @if(session('error'))
+        <div class="alert alert-danger-custom alert-dismissible fade show staff-flash-alert" data-auto-dismiss="4500" role="alert">
+            <div class="d-flex align-items-center gap-2">
+                <i class="bi bi-exclamation-triangle-fill flex-shrink-0"></i>
+                <span>{{ session('error') }}</span>
+            </div>
+            <button type="button" class="btn-close btn-close-white" data-bs-dismiss="alert" aria-label="Close"></button>
+            <div class="flash-timer-bar"></div>
+        </div>
+        @endif
+        @if($errors->any())
+        <div class="alert alert-danger-custom alert-dismissible fade show staff-flash-alert" data-auto-dismiss="5200" role="alert">
+            <div class="d-flex align-items-start gap-2">
+                <i class="bi bi-exclamation-circle-fill mt-0.5 flex-shrink-0"></i>
+                <div>
+                    @if($errors->count() === 1)
+                        {{ $errors->first() }}
+                    @else
+                        <div class="fw-semibold mb-1">Please review the following issues:</div>
+                        <ul class="mb-0 ps-3">
+                            @foreach($errors->all() as $errMsg)
+                                <li>{{ $errMsg }}</li>
+                            @endforeach
+                        </ul>
+                    @endif
+                </div>
+            </div>
+            <button type="button" class="btn-close btn-close-white" data-bs-dismiss="alert" aria-label="Close"></button>
+            <div class="flash-timer-bar"></div>
+        </div>
+        @endif
     </div>
     @endif
 
@@ -1716,18 +1803,23 @@ function prependRequestTableRow(req) {
     const tr = document.createElement('tr');
     tr.className = 'clickable-request-row highlight-new-row';
     tr.setAttribute('data-ref', req.reference_number);
+    const isEvent = !!req.is_event;
     tr.setAttribute('data-department', deptLower);
     tr.setAttribute('data-type', typeLower);
-    tr.setAttribute('data-is-event', '0');
+    tr.setAttribute('data-is-event', isEvent ? '1' : '0');
     tr.setAttribute('data-status', statusLower);
     tr.setAttribute('data-priority', prioLower);
     tr.addEventListener('click', () => { window.location = req.view_url; });
-    tr.title = `Click row to inspect Request #${req.reference_number}`;
+    tr.title = `Inspect Request #${req.reference_number}`;
 
-    const photoIcon = req.has_photo ? '<i class="bi bi-camera me-1" title="Guest attached photo evidence" style="color:#C9A24A; font-size:0.82rem;"></i>' : '';
+    const photoIcon = req.has_photo ? '<i class="bi bi-camera me-1" style="color:var(--mp-gold);" title="Photo attached"></i>' : '';
     const prioColor = prioLower === 'urgent' ? '#ef4444' : (prioLower === 'high' ? '#d97706' : (prioLower === 'medium' ? '#3b82f6' : '#94a3b8'));
-    const typeText = typeLower === 'maintenance' ? 'Maintenance' : 'Service';
-    const typeIco  = typeLower === 'maintenance' ? 'bi-tools' : 'bi-bell';
+    const typeText = isEvent ? 'Event' : (typeLower === 'maintenance' ? 'Maintenance' : 'Service');
+    const typeIco  = isEvent ? 'bi-calendar2-event' : (typeLower === 'maintenance' ? 'bi-tools' : 'bi-bell');
+    const statusText = req.status_label || statusLower.replace('_', ' ');
+    const assignedHtml = req.assigned_to_name ? `<div class="req-sub-meta">${escapeHtml(req.assigned_to_name)}</div>` : '';
+    const msgCount = Number(req.message_count || 0);
+    const hasUnread = Number(req.unread_guest_messages || 0) > 0;
 
     tr.innerHTML = `
         <td style="white-space:nowrap;">
@@ -1747,6 +1839,7 @@ function prependRequestTableRow(req) {
         </td>
         <td style="white-space:nowrap;">
             <div class="req-dept-text">${escapeHtml(req.department)}</div>
+            ${assignedHtml}
         </td>
         <td style="white-space:nowrap;">
             <span class="req-prio-indicator ${prioLower === 'urgent' ? 'is-urgent' : (prioLower === 'high' ? 'is-high' : '')}">
@@ -1756,20 +1849,47 @@ function prependRequestTableRow(req) {
         </td>
         <td style="white-space:nowrap;">
             <span class="badge bg-${escapeHtml(req.status_badge)}">
-                ${escapeHtml(statusLower.replace('_', ' '))}
+                ${escapeHtml(statusText)}
             </span>
         </td>
         <td class="req-sub-meta d-none d-xl-table-cell" style="white-space:nowrap;">
             ${escapeHtml(req.created_at_human)}
         </td>
         <td style="text-align:right; white-space:nowrap;" onclick="event.stopPropagation();">
-            <a href="${escapeHtml(req.view_url)}" class="action-link-formal">
-                Inspect &rarr;
-            </a>
+            <div class="d-inline-flex align-items-center gap-2">
+                <a href="${escapeHtml(req.view_url)}#staffChatCard"
+                   class="req-chat-link ${hasUnread ? 'has-unread' : ''}"
+                   title="Open Guest Chat (${msgCount} messages)">
+                    <i class="bi bi-chat-dots"></i>
+                    <span>${msgCount}</span>
+                </a>
+                <a href="${escapeHtml(req.view_url)}" class="action-link-formal">
+                    Inspect &rarr;
+                </a>
+            </div>
         </td>
     `;
 
     tableBody.insertBefore(tr, tableBody.firstChild);
+    if (typeof liveFilterRequests === 'function') {
+        liveFilterRequests();
+    }
+}
+
+function buildFoodNextActionHtml(ord) {
+    if (!ord || ord.is_terminal || !ord.next_status || !ord.status_action_url) return '';
+    const csrfMeta = document.querySelector('meta[name="csrf-token"]');
+    const csrfToken = csrfMeta ? csrfMeta.getAttribute('content') : '';
+    return `
+        <form method="POST" action="${escapeHtml(ord.status_action_url)}" class="m-0 food-quick-stage-form">
+            <input type="hidden" name="_token" value="${escapeHtml(csrfToken)}">
+            <input type="hidden" name="status" value="${escapeHtml(ord.next_status)}">
+            <button type="submit" class="btn-gold px-2 py-1 d-inline-flex align-items-center gap-1" style="font-size:0.72rem; white-space:nowrap;">
+                <i class="bi ${escapeHtml(ord.next_icon || 'bi-arrow-right')}"></i>
+                <span>${escapeHtml(ord.next_label || ord.next_status)}</span>
+            </button>
+        </form>
+    `;
 }
 
 // ── Live Food Order Table Row Prepender (if on /food/orders) ───────
@@ -1788,46 +1908,70 @@ function prependFoodOrderTableRow(ord) {
     tr.addEventListener('click', () => { window.location = ord.view_url; });
     tr.title = `Click row to view Order #${ord.reference_number}`;
 
+    const modeHtml = ord.is_dine_in
+        ? '<span style="color:#E6CA7A; font-weight:600;"><i class="bi bi-shop me-1"></i>Times Sq. Dine-In</span>'
+        : '<span style="color:var(--muted);"><i class="bi bi-door-open me-1"></i>Room Delivery</span>';
+    const isTerminalOrd = ord.status === 'delivered' || ord.status === 'cancelled';
+    const schedHtml = ord.scheduled_label
+        ? `<span class="ord-sched-chip ${isTerminalOrd ? 'is-done' : ''}"><i class="bi bi-calendar2-check"></i>${escapeHtml(ord.scheduled_label)}</span>`
+        : '';
+    const payHtml = ord.is_pay_on_arrival
+        ? `<span style="color:#6ee7b7; font-weight:600;"><i class="bi bi-cash-coin me-1"></i>${ord.is_dine_in ? 'Pay Cash at Cashier' : 'Collect Cash'}</span>`
+        : '<span style="color:#98A0AE;"><i class="bi bi-receipt-cutoff me-1"></i>Room Folio (FO)</span>';
+    const notesHtml = ord.notes
+        ? `<span style="font-size:0.71rem; color:var(--gold-light); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:220px;"><i class="bi bi-chat-quote me-1"></i>"${escapeHtml(ord.notes)}"</span>`
+        : '';
+    const subMetaHtml = (schedHtml || notesHtml)
+        ? `<div class="d-flex align-items-center gap-2 flex-wrap" style="margin-top:2px;">${schedHtml}${notesHtml}</div>`
+        : '';
+    const statusLabel = ord.status_label || (ord.status ? ord.status.charAt(0).toUpperCase() + ord.status.slice(1) : 'Pending');
+
     tr.innerHTML = `
-        <td>
+        <td style="white-space:nowrap;">
             <a href="${escapeHtml(ord.view_url)}" style="text-decoration:none;" onclick="event.stopPropagation();">
-                <code style="color:#C9A84C; font-size:0.78rem; font-weight:700;">${escapeHtml(ord.reference_number)}</code>
+                <code style="color:var(--gold); font-size:0.76rem; font-weight:700;">${escapeHtml(ord.reference_number)}</code>
             </a>
-        </td>
-        <td>
-            <span class="room-badge-formal">
-                Room ${escapeHtml(ord.room_number)}
-            </span>
-        </td>
-        <td class="d-none d-xxl-table-cell" style="font-size:0.82rem; color:#fff;">
-            ${escapeHtml(ord.guest_name || 'Room Guest')}
-        </td>
-        <td style="max-width:240px;">
-            <div style="font-size:0.82rem; color:#CBD5E1; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
-                ${escapeHtml(ord.items_count)} item(s) ordered
+            <div class="d-xxl-none" style="font-size:0.68rem; color:#8899AA; max-width:118px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; margin-top:2px;">
+                ${escapeHtml(ord.guest_name || 'In-House Guest')}
             </div>
         </td>
-        <td>
-            <span style="color:#E8D08D; font-weight:700; font-size:0.88rem;">
-                ₱${escapeHtml(ord.total_amount)}
-            </span>
+        <td style="white-space:nowrap;">
+            <span class="room-badge-formal">Room ${escapeHtml(ord.room_number)}</span>
+            <div style="font-size:0.69rem; margin-top:4px; line-height:1.2;">${modeHtml}</div>
+        </td>
+        <td class="d-none d-xxl-table-cell" style="font-size:0.8rem; color:#E2E8F0; max-width:120px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
+            ${escapeHtml(ord.guest_name || 'In-House Guest')}
+        </td>
+        <td style="max-width:clamp(185px, 24vw, 310px);">
+            <div style="font-size:0.81rem; font-weight:500; color:#F1F5F9; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
+                ${escapeHtml(ord.items_summary || (ord.items_count + ' item(s) ordered'))}
+            </div>
+            ${subMetaHtml}
+        </td>
+        <td style="white-space:nowrap;">
+            <span style="color:#F7F2E7; font-weight:700; font-size:0.88rem;">₱${escapeHtml(ord.total_amount)}</span>
+            <div style="font-size:0.66rem; margin-top:2px;">${payHtml}</div>
         </td>
         <td>
-            <span class="badge bg-${escapeHtml(ord.status_badge || 'warning')} order-status-badge" style="border-radius:20px; font-size:0.72rem; padding:0.35rem 0.65rem; text-transform:uppercase; letter-spacing:0.5px;">
-                ${escapeHtml(ord.status)}
+            <span class="badge bg-${escapeHtml(ord.status_badge || 'warning')} order-status-badge">${escapeHtml(statusLabel)}</span>
+        </td>
+        <td>
+            <span style="color:var(--muted); font-size:0.75rem; font-weight:500;">
+                <i class="bi bi-clock me-1"></i>${escapeHtml(ord.elapsed_label || ord.created_at_human || 'Just now')}
             </span>
         </td>
-        <td style="font-size:0.75rem; color:#8899AA; white-space:nowrap;">
-            ${escapeHtml(ord.created_at_human)}
-        </td>
-        <td style="text-align:right;" onclick="event.stopPropagation();">
-            <a href="${escapeHtml(ord.view_url)}" class="btn-ghost px-2 py-1 text-decoration-none" style="font-size:0.75rem; white-space:nowrap;">
-                Ticket &rarr;
-            </a>
+        <td style="text-align:right; white-space:nowrap;" onclick="event.stopPropagation();">
+            <div class="d-inline-flex gap-2 align-items-center food-row-actions">
+                <a href="${escapeHtml(ord.view_url)}" class="action-link-formal">Ticket &rarr;</a>
+                ${buildFoodNextActionHtml(ord)}
+            </div>
         </td>
     `;
 
     tableBody.insertBefore(tr, tableBody.firstChild);
+    if (typeof liveFilterOrders === 'function') {
+        liveFilterOrders(document.getElementById('foodOrderSearchInput')?.value || '');
+    }
 }
 
 // ── Live Dashboard Stream Table Row Updater (if on /dashboard) ────
@@ -1836,12 +1980,41 @@ function updateDashboardStreamRow(row, req) {
     row.setAttribute('data-status', (req.status || '').toLowerCase());
     if (req.priority) row.setAttribute('data-priority', req.priority.toLowerCase());
     if (req.type) row.setAttribute('data-type', (req.type || '').toLowerCase());
-    const searchStr = `${req.reference_number} Room ${req.room_number} ${req.description || ''} ${req.guest_name || ''} ${req.type || ''} ${req.status || ''} ${req.priority || ''}`.toLowerCase();
+    if (req.department) row.setAttribute('data-department', (req.department || '').toLowerCase());
+    const searchStr = `${req.reference_number} Room ${req.room_number} ${req.description || ''} ${req.guest_name || ''} ${req.type || ''} ${req.department || ''} ${req.status || ''} ${req.priority || ''}`.toLowerCase();
     row.setAttribute('data-search', searchStr);
+
+    // Update Reference & AI star (index 0)
+    if (row.cells[0] && req.reference_number) {
+        const aiIcon = req.is_ai_triaged ? '<span style="font-size:0.72rem; color:var(--gold);" title="AI Triaged"><i class="bi bi-stars"></i></span>' : '';
+        row.cells[0].innerHTML = `
+            <div class="d-inline-flex align-items-center gap-1 text-nowrap">
+                <code style="color:var(--gold); font-size:0.78rem; font-weight:600;">${escapeHtml(req.reference_number)}</code>
+                ${aiIcon}
+            </div>
+        `;
+    }
 
     // Update Room (index 1)
     if (row.cells[1] && req.room_number) {
         row.cells[1].innerHTML = `<span class="room-badge-formal">Room ${escapeHtml(req.room_number)}</span>`;
+    }
+
+    // Update Type & Department Badge (index 2)
+    if (row.cells[2]) {
+        const isEvent = !!req.is_event;
+        const typeLabel = isEvent ? 'Event' : (req.type ? req.type.charAt(0).toUpperCase() + req.type.slice(1) : 'Service');
+        const typeIcon  = isEvent ? 'bi-calendar2-event' : (req.type === 'maintenance' ? 'bi-tools' : 'bi-bell');
+        const deptLabel = req.department || (req.type === 'maintenance' ? 'Maintenance' : 'Front Desk');
+        row.cells[2].innerHTML = `
+            <div class="d-flex flex-column align-items-start gap-1">
+                <div class="d-inline-flex align-items-center gap-1.5 text-nowrap">
+                    <i class="bi ${typeIcon} text-gold" style="font-size:0.8rem;"></i>
+                    <span style="font-size:0.8rem; font-weight:600; color:#F8FAFC;">${escapeHtml(typeLabel)}</span>
+                </div>
+                <span class="badge badge-status-dept" style="font-size:0.65rem;">${escapeHtml(deptLabel)}</span>
+            </div>
+        `;
     }
 
     // Update Description (index 3)
@@ -2011,7 +2184,7 @@ function prependDashboardOrderCard(ord) {
                 <span class="room-badge-formal">Room ${escapeHtml(ord.room_number || '201')}</span>
                 <span class="text-truncate" style="color:#8899AA; font-size:0.72rem;">(${escapeHtml(ord.guest_name || 'Guest')})</span>
             </div>
-            <span class="badge bg-${escapeHtml(ord.status_badge || 'warning')} order-status-badge flex-shrink-0">${escapeHtml(ord.status)}</span>
+            <span class="badge bg-${escapeHtml(ord.status_badge || 'warning')} order-status-badge flex-shrink-0">${escapeHtml(ord.status_label || (ord.status ? ord.status.charAt(0).toUpperCase() + ord.status.slice(1) : 'Pending'))}</span>
         </div>
         <div class="d-flex justify-content-between align-items-center gap-2 mt-2">
             <code class="text-truncate" style="color:#C9A84C; font-size:0.72rem;">${escapeHtml(ord.reference_number)}</code>
@@ -2134,27 +2307,31 @@ function renderTopbarNotifications() {
         a.className = `topbar-notif-item ${notif.unread ? 'unread' : ''}`;
         a.onclick = () => {
             notif.unread = false;
-            sessionStorage.setItem(NOTIF_LIST_KEY, JSON.stringify(topbarNotifications));
+            safeSessionSet(NOTIF_LIST_KEY, JSON.stringify(topbarNotifications));
             unreadNotifCount = topbarNotifications.filter(n => n.unread).length;
             updateTopbarNotificationBadge();
         };
 
         let iconClass = 'bi-bell';
+        let iconVariant = 'is-request';
         let iconBg = 'rgba(201,162,74,0.11)';
         let iconBorder = 'rgba(201,162,74,0.28)';
         let iconColor = '#E6CA7A';
         if (notif.type === 'maintenance') {
             iconClass = 'bi-tools';
+            iconVariant = 'is-maintenance';
             iconBg = 'rgba(56,189,248,0.10)';
             iconBorder = 'rgba(56,189,248,0.26)';
             iconColor = '#7DD3FC';
         } else if (notif.type === 'order') {
             iconClass = 'bi-cup-hot';
+            iconVariant = 'is-order';
             iconBg = 'rgba(245,158,11,0.10)';
             iconBorder = 'rgba(245,158,11,0.28)';
             iconColor = '#FDE68A';
         } else if (notif.type === 'message') {
             iconClass = 'bi-chat-dots';
+            iconVariant = 'is-message';
             iconBg = 'rgba(34,197,94,0.10)';
             iconBorder = 'rgba(34,197,94,0.26)';
             iconColor = '#86EFAC';
@@ -2169,20 +2346,20 @@ function renderTopbarNotifications() {
 
         a.innerHTML = `
             <div class="d-flex align-items-start gap-2.5">
-                <span class="notif-icon-box" style="background:${iconBg}; border:1px solid ${iconBorder}; color:${iconColor};">
+                <span class="notif-icon-box ${iconVariant}" style="background:${iconBg}; border:1px solid ${iconBorder}; color:${iconColor};">
                     <i class="bi ${iconClass}"></i>
                 </span>
                 <div class="flex-grow-1" style="min-width:0;">
                     <div class="d-flex align-items-center justify-content-between gap-2 mb-1">
-                        <span style="font-size:0.8rem; font-weight:600; color:#F6F1E7;" class="text-truncate">${escapeHtml(cleanTitle)}</span>
+                        <span style="font-size:0.8rem; font-weight:600; color:#F6F1E7;" class="notif-title text-truncate">${escapeHtml(cleanTitle)}</span>
                         ${notif.priority ? `<span class="badge bg-${escapeHtml(notif.priority_badge || 'secondary')} flex-shrink-0" style="font-size:0.62rem; padding:0.16rem 0.48rem !important;">${escapeHtml(notif.priority)}</span>` : ''}
                     </div>
-                    <div style="font-size:0.75rem; color:#A8B1C0; line-height:1.4; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
+                    <div class="notif-desc" style="font-size:0.75rem; color:#A8B1C0; line-height:1.4; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
                         ${escapeHtml(notif.description || '')}
                     </div>
-                    <div class="d-flex align-items-center justify-content-between mt-1.5" style="font-size:0.69rem; color:#6E788A;">
+                    <div class="notif-meta d-flex align-items-center justify-content-between mt-1.5" style="font-size:0.69rem; color:#6E788A;">
                         <span>${escapeHtml(notif.time || 'Just now')}</span>
-                        <span style="color:#E6CA7A; font-weight:600;">Inspect &rarr;</span>
+                        <span class="notif-inspect" style="color:#E6CA7A; font-weight:600;">Inspect &rarr;</span>
                     </div>
                 </div>
             </div>
@@ -2335,12 +2512,31 @@ function pollStaffNotifications(isManual = false) {
                 kpiResolved.textContent = data.counts.resolved_today_24h;
             }
             const kpiOrders = document.getElementById('kpiActiveOrdersCount');
-            if (kpiOrders && data.counts.pending_orders !== undefined) {
-                kpiOrders.textContent = data.counts.pending_orders;
+            if (kpiOrders && data.counts.pending_orders_24h !== undefined) {
+                kpiOrders.textContent = data.counts.pending_orders_24h;
             }
             const kpiUrgent = document.getElementById('kpiUrgentCount');
             if (kpiUrgent && data.counts.urgent_requests_24h !== undefined) {
                 kpiUrgent.textContent = data.counts.urgent_requests_24h;
+            }
+            const urgBanner = document.getElementById('dashboardUrgentBanner');
+            const urgCntEl = document.getElementById('dashboardUrgentQueueCount');
+            if (urgBanner && data.counts.urgent_requests_24h !== undefined) {
+                const uc = Number(data.counts.urgent_requests_24h || 0);
+                urgBanner.classList.toggle('d-none', uc <= 0);
+                if (urgCntEl) {
+                    urgCntEl.textContent = `${uc} Urgent ${uc === 1 ? 'Request' : 'Requests'} Needs Immediate Attention`;
+                }
+                const urgSnippet = document.getElementById('dashboardUrgentSnippet');
+                if (urgSnippet && uc <= 0) urgSnippet.classList.add('d-none');
+            }
+            const dashAllCnt = document.getElementById('dashAllRecordsCount');
+            if (dashAllCnt && data.counts.all_requests_count !== undefined) {
+                dashAllCnt.textContent = data.counts.all_requests_count;
+            }
+            const reqAllCnt = document.getElementById('reqAllRequestsCount');
+            if (reqAllCnt && reqAllCnt.getAttribute('data-sync-all') === '1' && data.counts.all_requests_count !== undefined) {
+                reqAllCnt.textContent = data.counts.all_requests_count;
             }
 
             // Sidebar Urgent and Mobile Request badges
@@ -2415,19 +2611,45 @@ function pollStaffNotifications(isManual = false) {
             lastSeenOrderId = data.latest_order_id;
         }
 
-        // 4. Handle Live Status & Ticket Updates (e.g. In Progress, Resolved, Closed, Assigned)
+        // 4. Handle Live Status & Ticket Updates (e.g. In Progress, Resolved, Closed, Assigned, Dept/Priority)
         if (data.updated_requests && data.updated_requests.length > 0) {
+            const activeDashFilter = new URLSearchParams(window.location.search).get('filter') || 'all';
             data.updated_requests.forEach(req => {
                 const safeRef = (window.CSS && typeof CSS.escape === 'function') ? CSS.escape(String(req.reference_number || '')) : String(req.reference_number || '').replace(/"/g, '\\"');
                 const statusDisplay = req.status_label || String(req.status || '').replace('_', ' ');
                 // Update row in requestsTable (on /requests)
                 const row = document.querySelector(`#requestsTable tr[data-ref="${safeRef}"]`);
                 if (row) {
+                    const prioLower = String(req.priority || 'medium').toLowerCase();
+                    const prioLabel = req.priority_label || (prioLower.charAt(0).toUpperCase() + prioLower.slice(1));
+                    const deptLabel = req.department || 'Front Desk';
                     row.setAttribute('data-status', String(req.status || '').toLowerCase());
+                    row.setAttribute('data-department', deptLabel.toLowerCase());
+                    row.setAttribute('data-priority', prioLower);
+
+                    if (row.cells[2]) {
+                        const assignedHtml = req.assigned_to_name ? `<div class="req-sub-meta">${escapeHtml(req.assigned_to_name)}</div>` : '';
+                        row.cells[2].innerHTML = `<div class="req-dept-text">${escapeHtml(deptLabel)}</div>${assignedHtml}`;
+                    }
+                    if (row.cells[3] && req.priority) {
+                        const prioColor = prioLower === 'urgent' ? '#ef4444' : (prioLower === 'high' ? '#d97706' : (prioLower === 'medium' ? '#3b82f6' : '#94a3b8'));
+                        row.cells[3].innerHTML = `
+                            <span class="req-prio-indicator ${prioLower === 'urgent' ? 'is-urgent' : (prioLower === 'high' ? 'is-high' : '')}">
+                                <span class="req-prio-dot" style="background:${prioColor};"></span>
+                                <span>${escapeHtml(prioLabel)}</span>
+                            </span>
+                        `;
+                    }
                     const statusBadge = row.querySelector('.badge[class*="bg-"]');
                     if (statusBadge && statusBadge.textContent.trim().toLowerCase() !== statusDisplay.toLowerCase()) {
                         statusBadge.textContent = statusDisplay;
                         statusBadge.className = `badge bg-${req.status_badge || 'warning'} highlight-new-row`;
+                    }
+                    const chatLink = row.querySelector('.req-chat-link');
+                    if (chatLink && typeof req.message_count === 'number') {
+                        const countSpan = chatLink.querySelector('span');
+                        if (countSpan) countSpan.textContent = String(req.message_count);
+                        chatLink.classList.toggle('has-unread', Number(req.unread_guest_messages || 0) > 0);
                     }
                 }
 
@@ -2448,36 +2670,68 @@ function pollStaffNotifications(isManual = false) {
                             unread: true
                         });
                     }
-                } else {
-                    // Prepend newly active or updated request to dashboard stream
+                } else if (req.is_within_24h !== false && (activeDashFilter === 'all' || activeDashFilter === req.status || (activeDashFilter === 'urgent' && req.priority === 'urgent') || (activeDashFilter === 'in_progress' && ['assigned', 'in_progress'].includes(req.status)))) {
                     prependDashboardStreamRow(req);
                 }
             });
+            if (typeof liveFilterRequests === 'function') {
+                liveFilterRequests();
+            }
         }
 
-        // 5. Handle Live Status Updates for Food Orders (e.g. Cooking, Ready, Delivered)
+        // 5. Handle Live Status Updates for Food Orders (e.g. Cooking, Ready, Delivered, Cancelled)
         if (data.updated_orders && data.updated_orders.length > 0) {
             data.updated_orders.forEach(ord => {
                 const safeOrdRef = (window.CSS && typeof CSS.escape === 'function') ? CSS.escape(String(ord.reference_number || '')) : String(ord.reference_number || '').replace(/"/g, '\\"');
+                const ordLabel = ord.status_label || (ord.status ? ord.status.charAt(0).toUpperCase() + ord.status.slice(1) : 'Pending');
+
                 const row = document.querySelector(`#foodOrdersTable tr[data-ref="${safeOrdRef}"]`);
                 if (row) {
                     const badge = row.querySelector('.order-status-badge');
-                    if (badge && badge.textContent.trim().toLowerCase() !== String(ord.status || '').toLowerCase()) {
-                        badge.textContent = ord.status;
+                    const prevStatus = badge ? badge.textContent.trim().toLowerCase() : '';
+                    if (badge && prevStatus !== ordLabel.toLowerCase()) {
+                        badge.textContent = ordLabel;
                         badge.className = `badge bg-${ord.status_badge || 'warning'} order-status-badge highlight-new-row`;
+                    }
+                    // Keep 1-click Next Stage button strictly synced with latest backend status
+                    const actionsBox = row.cells[row.cells.length - 1]?.querySelector('.d-inline-flex') || row.querySelector('.food-row-actions');
+                    if (actionsBox) {
+                        const existingForm = actionsBox.querySelector('form');
+                        if (existingForm) existingForm.remove();
+                        const nextHtml = buildFoodNextActionHtml(ord);
+                        if (nextHtml) actionsBox.insertAdjacentHTML('beforeend', nextHtml);
                     }
                 }
 
                 const dashCard = document.querySelector(`#dashboardRecentOrdersList .dashboard-order-card[data-ref="${safeOrdRef}"]`);
                 if (dashCard) {
                     const badge = dashCard.querySelector('.order-status-badge');
-                    if (badge && badge.textContent.trim().toLowerCase() !== String(ord.status || '').toLowerCase()) {
-                        badge.textContent = ord.status;
+                    if (badge && badge.textContent.trim().toLowerCase() !== ordLabel.toLowerCase()) {
+                        badge.textContent = ordLabel;
                         badge.className = `badge bg-${ord.status_badge || 'warning'} order-status-badge highlight-new-row`;
                     }
                 }
             });
+            if (typeof liveFilterOrders === 'function') {
+                liveFilterOrders(document.getElementById('foodOrderSearchInput')?.value || '');
+            }
         }
+
+        if (data.kitchen_stats) {
+            const ks = data.kitchen_stats;
+            const pMap = {
+                today: ks.today_count,
+                weekly: ks.weekly_count,
+                monthly: ks.monthly_count,
+                all: ks.all_orders_count,
+            };
+            Object.entries(pMap).forEach(([k, v]) => {
+                const el = document.getElementById(`foodPeriodCount-${k}`);
+                if (el && v !== undefined) el.textContent = `(${v})`;
+            });
+        }
+
+        window.dispatchEvent(new CustomEvent('staffPollUpdated', { detail: data }));
 
         // 6. Handle Live In-Ticket Guest Messages (Live alert toast & notification dropdown)
         if (data.recent_guest_messages && data.recent_guest_messages.length > 0) {
@@ -2661,6 +2915,39 @@ window.toggleGuestLinkTheme = function() {
 })();
 
 // Start live polling every 8 seconds (pauses automatically when tab is hidden; instant sync on return)
+(function initStaffFlashAutoDismiss() {
+    document.querySelectorAll('.staff-flash-alert[data-auto-dismiss]').forEach((alertEl) => {
+        const ms = Math.max(1200, parseInt(alertEl.getAttribute('data-auto-dismiss') || '2400', 10));
+        const bar = alertEl.querySelector('.flash-timer-bar');
+        let timerId = null;
+
+        function startTimer(delay) {
+            if (bar) {
+                bar.style.animation = 'none';
+                void bar.offsetWidth;
+                bar.style.animation = `flashShrink ${delay}ms linear forwards`;
+            }
+            clearTimeout(timerId);
+            timerId = setTimeout(() => {
+                alertEl.classList.add('is-leaving');
+                setTimeout(() => {
+                    alertEl.remove();
+                    const stack = document.getElementById('staffFlashContainer');
+                    if (stack && stack.children.length === 0) stack.remove();
+                }, 280);
+            }, delay);
+        }
+
+        alertEl.addEventListener('mouseenter', () => {
+            clearTimeout(timerId);
+            if (bar) bar.style.animationPlayState = 'paused';
+        });
+        alertEl.addEventListener('mouseleave', () => startTimer(900));
+
+        startTimer(ms);
+    });
+})();
+
 if (topbarNotifications.length === 0) {
     setTimeout(() => { if (!document.hidden) pollStaffNotifications(); }, 1200);
 }
